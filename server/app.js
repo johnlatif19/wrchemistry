@@ -32,8 +32,6 @@ app.use('/api', (req, res, next) => {
     return csrfProtection(req, res, next);
 });
 
-app.get('/api/debug', require('./routes/debug'));
-
 app.use('/api/auth', require('./routes/auth/student-register'));
 app.use('/api/auth', require('./routes/auth/student-login'));
 app.use('/api/auth', require('./routes/auth/student-logout'));
