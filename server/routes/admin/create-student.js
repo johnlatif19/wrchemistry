@@ -16,10 +16,10 @@ module.exports = async (req, res, next) => {
             if (authErr) return next(authErr);
 
             try {
-                const { fullName, email, password, studentCode, phone } = req.body;
+                const { fullName, email, password, phone } = req.body;
 
-                if (!fullName || !email || !password || !studentCode) {
-                    throw new BadRequestError('الاسم والإيميل وكلمة المرور وكود الطالب مطلوبين.');
+                if (!fullName || !email || !password || !phone) {
+                    throw new BadRequestError('الاسم والإيميل وكلمة المرور ورقم الهاتف مطلوبين.');
                 }
 
                 if (String(password).length < 6) {
@@ -27,15 +27,6 @@ module.exports = async (req, res, next) => {
                 }
 
                 const database = db();
-
-                const existingCode = await database.collection('users')
-                    .where('studentCode', '==', String(studentCode).trim())
-                    .limit(1)
-                    .get();
-
-                if (!existingCode.empty) {
-                    throw new ConflictError('كود الطالب مستخدم بالفعل.');
-                }
 
                 let userRecord;
                 try {
@@ -61,15 +52,14 @@ module.exports = async (req, res, next) => {
                 await database.collection('users').doc(userRecord.uid).set({
                     fullName: String(fullName).trim(),
                     email: String(email).trim(),
-                    studentCode: String(studentCode).trim(),
-                    phone: phone ? String(phone).trim() : '',
+                    phone: String(phone).trim(),
                     role: 'student',
                     createdAt: new Date().toISOString()
                 });
 
                 await logAction('STUDENT_CREATED', req.admin.username, {
                     uid: userRecord.uid,
-                    studentCode: String(studentCode).trim()
+                    email: String(email).trim()
                 }, req.ip);
 
                 return res.status(201).json({
