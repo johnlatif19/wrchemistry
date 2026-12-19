@@ -24,8 +24,17 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     let currentStudents = [];
+    let currentAssignments = [];
+    let questionCount = 0;
     let currentEssays = [];
     let currentIncidents = [];
+
+    const formatDateTime = (value) => {
+        if (!value) return '-';
+        const d = new Date(value);
+        if (isNaN(d)) return '-';
+        return d.toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
+    };
 
     const checkAuth = async () => {
         try {
@@ -239,7 +248,54 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             else if (section === 'all-assignments') {
-                sectionContent.innerHTML = `<div class="empty-state"><p>قسم الواجبات تحت التطوير.</p></div>`;
+                const data = await ApiClient.get('/admin/assignments');
+                currentAssignments = data.data || [];
+
+                let html = `
+                    <div class="section-toolbar">
+                        <button class="btn-primary btn-toolbar" data-action="add-assignment">+ إضافة واجب</button>
+                        <span class="toolbar-count">${currentAssignments.length} واجب</span>
+                    </div>
+                `;
+
+                if (currentAssignments.length === 0) {
+                    html += `<div class="empty-state"><p>لا توجد واجبات بعد. اضغط "إضافة واجب" عشان تبدأ.</p></div>`;
+                } else {
+                    html += `
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>العنوان</th>
+                                        <th>يبدأ</th>
+                                        <th>ينتهي</th>
+                                        <th>المدة</th>
+                                        <th>الأسئلة</th>
+                                        <th>المحاولات</th>
+                                        <th>إجراءات</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    currentAssignments.forEach(a => {
+                        html += `
+                            <tr>
+                                <td>${a.title}</td>
+                                <td>${formatDateTime(a.startDate)}</td>
+                                <td>${formatDateTime(a.endDate)}</td>
+                                <td>${a.duration} د</td>
+                                <td>${a.questionsCount === null || a.questionsCount === undefined ? '-' : a.questionsCount}</td>
+                                <td>${a.maxAttempts}</td>
+                                <td>
+                                    <button class="btn-sm btn-delete" data-action="delete-assignment" data-id="${a.id}">حذف</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    html += `</tbody></table></div>`;
+                }
+
+                sectionContent.innerHTML = html;
             }
 
         } catch (error) {
@@ -251,16 +307,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // كل أزرار الجدول بقت data-action بدل onclick —
-    // الـ CSP فيها scriptSrcAttr: 'none' فالـ inline handlers مش بتشتغل أصلاً
-    sectionContent.addEventListener('click', (e) => {
+    // كل أزرار اللوحة بقت data-action بدل onclick —
+    // الـ CSP فيها scriptSrcAttr: 'none' فالـ inline handlers مش بتشتغل أصلاً.
+    // المستمع على document عشان يغطي أزرار المودالات كمان مش الجدول بس.
+    document.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-action]');
         if (!btn) return;
 
         const action = btn.dataset.action;
         const id = btn.dataset.id;
 
-        if (action === 'add-student') {
+        if (action === 'add-assignment') {
+            openAddAssignment();
+        } else if (action === 'delete-assignment') {
+            deleteAssignment(id);
+        } else if (action === 'add-question') {
+            addQuestionBlock();
+        } else if (action === 'remove-question') {
+            const block = btn.closest('.question-block');
+            if (block) block.remove();
+        } else if (action === 'add-student') {
             openAddStudent();
         } else if (action === 'edit-student') {
             const student = currentStudents.find(s => s.uid === id);
@@ -274,6 +340,121 @@ document.addEventListener('DOMContentLoaded', () => {
             window.resolveIncident(id);
         }
     });
+
+    const questionsContainer = () => document.getElementById('questionsContainer');
+
+    const addQuestionBlock = () => {
+        questionCount += 1;
+        const n = questionCount;
+
+        const block = document.createElement('div');
+        block.className = 'question-block';
+        block.innerHTML = `
+            <div class="q-head">
+                <span class="q-num">سؤال ${n}</span>
+                <button type="button" class="btn-sm btn-delete" data-action="remove-question">حذف</button>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>نوع السؤال</label>
+                    <select class="q-type">
+                        <option value="mcq">اختيار من متعدد</option>
+                        <option value="essay">مقالي</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>الدرجة</label>
+                    <input type="number" class="q-marks" value="1" min="1">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>نص السؤال</label>
+                <textarea class="q-text" rows="2" placeholder="اكتب السؤال هنا..."></textarea>
+            </div>
+
+            <div class="q-mcq">
+                <label class="q-choices-label">الاختيارات — علّم على الصح</label>
+                ${[0, 1, 2, 3].map(i => `
+                    <div class="q-choice-row">
+                        <input type="radio" name="correct_${n}" value="${i}" class="q-correct">
+                        <input type="text" class="q-choice" placeholder="الاختيار ${i + 1}">
+                    </div>
+                `).join('')}
+            </div>
+        `;
+
+        questionsContainer().appendChild(block);
+    };
+
+    window.openAddAssignment = () => {
+        document.getElementById('addAssignmentForm').reset();
+        questionsContainer().innerHTML = '';
+        questionCount = 0;
+        addQuestionBlock();
+        document.getElementById('addAssignmentModal').classList.add('active');
+    };
+
+    const deleteAssignment = async (id) => {
+        if (!confirm('هل أنت متأكد من حذف هذا الواجب؟')) return;
+        try {
+            await ApiClient.delete(`/assignments/item?id=${id}`);
+            UI.showToast('تم حذف الواجب', 'success');
+            loadSection('all-assignments');
+        } catch (error) {
+            UI.showToast(error.message, 'error');
+        }
+    };
+
+    const collectQuestions = () => {
+        const blocks = [...questionsContainer().querySelectorAll('.question-block')];
+        const questions = [];
+
+        for (let i = 0; i < blocks.length; i++) {
+            const b = blocks[i];
+            const type = b.querySelector('.q-type').value;
+            const text = b.querySelector('.q-text').value.trim();
+            const marks = Number(b.querySelector('.q-marks').value) || 1;
+
+            if (!text) {
+                UI.showToast(`السؤال رقم ${i + 1} من غير نص`, 'error');
+                return null;
+            }
+
+            if (type === 'mcq') {
+                const inputs = [...b.querySelectorAll('.q-choice')];
+                const choices = inputs.map(el => el.value.trim()).filter(Boolean);
+                const radio = b.querySelector('.q-correct:checked');
+
+                if (choices.length < 2) {
+                    UI.showToast(`السؤال رقم ${i + 1} محتاج اختيارين على الأقل`, 'error');
+                    return null;
+                }
+                if (!radio) {
+                    UI.showToast(`علّم على الإجابة الصحيحة في السؤال رقم ${i + 1}`, 'error');
+                    return null;
+                }
+
+                const chosen = inputs[Number(radio.value)].value.trim();
+                if (!chosen) {
+                    UI.showToast(`الإجابة الصحيحة في السؤال رقم ${i + 1} فاضية`, 'error');
+                    return null;
+                }
+
+                questions.push({ type: 'mcq', text, choices, correctAnswer: chosen, marks });
+            } else {
+                questions.push({ type: 'essay', text, marks });
+            }
+        }
+
+        if (questions.length === 0) {
+            UI.showToast('لازم سؤال واحد على الأقل', 'error');
+            return null;
+        }
+
+        return questions;
+    };
 
     window.openAddStudent = () => {
         document.getElementById('addStudentForm').reset();
@@ -340,6 +521,51 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    document.getElementById('addAssignmentForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const title = document.getElementById('asgTitle').value.trim();
+        const description = document.getElementById('asgDescription').value.trim();
+        const startRaw = document.getElementById('asgStart').value;
+        const endRaw = document.getElementById('asgEnd').value;
+
+        if (!title || !startRaw || !endRaw) {
+            UI.showToast('العنوان ومواعيد البداية والنهاية مطلوبين', 'error');
+            return;
+        }
+
+        const startDate = new Date(startRaw);
+        const endDate = new Date(endRaw);
+
+        if (endDate <= startDate) {
+            UI.showToast('وقت النهاية لازم يكون بعد البداية', 'error');
+            return;
+        }
+
+        const questions = collectQuestions();
+        if (!questions) return;
+
+        const payload = {
+            title,
+            description,
+            startDate: startDate.toISOString(),
+            endDate: endDate.toISOString(),
+            duration: Number(document.getElementById('asgDuration').value) || 60,
+            maxAttempts: Number(document.getElementById('asgAttempts').value) || 1,
+            randomOrder: document.getElementById('asgRandom').checked,
+            questions
+        };
+
+        try {
+            await ApiClient.post('/assignments', payload);
+            UI.showToast('تم إنشاء الواجب بنجاح', 'success');
+            document.getElementById('addAssignmentModal').classList.remove('active');
+            loadSection('all-assignments');
+        } catch (error) {
+            UI.showToast(error.message, 'error');
+        }
+    });
+
     document.getElementById('addStudentForm').addEventListener('submit', async (e) => {
         e.preventDefault();
 
@@ -373,6 +599,13 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             UI.showToast(error.message, 'error');
         }
+    });
+
+    document.getElementById('addAssignmentModal').addEventListener('change', (e) => {
+        if (!e.target.classList.contains('q-type')) return;
+        const block = e.target.closest('.question-block');
+        const mcq = block.querySelector('.q-mcq');
+        if (mcq) mcq.style.display = e.target.value === 'mcq' ? '' : 'none';
     });
 
     navItems.forEach(item => {
