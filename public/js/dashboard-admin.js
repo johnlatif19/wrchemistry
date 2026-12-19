@@ -26,8 +26,17 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentStudents = [];
     let currentAssignments = [];
     let questionCount = 0;
+    let editingAssignmentId = null;
     let currentEssays = [];
     let currentIncidents = [];
+
+    const toLocalInput = (value) => {
+        if (!value) return '';
+        const d = new Date(value);
+        if (isNaN(d)) return '';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
 
     const formatDateTime = (value) => {
         if (!value) return '-';
@@ -287,6 +296,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <td>${a.questionsCount === null || a.questionsCount === undefined ? '-' : a.questionsCount}</td>
                                 <td>${a.maxAttempts}</td>
                                 <td>
+                                    <button class="btn-sm btn-edit" data-action="edit-assignment" data-id="${a.id}">تعديل</button>
                                     <button class="btn-sm btn-delete" data-action="delete-assignment" data-id="${a.id}">حذف</button>
                                 </td>
                             </tr>
@@ -319,6 +329,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (action === 'add-assignment') {
             openAddAssignment();
+        } else if (action === 'edit-assignment') {
+            openEditAssignment(id);
         } else if (action === 'delete-assignment') {
             deleteAssignment(id);
         } else if (action === 'add-question') {
@@ -343,7 +355,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const questionsContainer = () => document.getElementById('questionsContainer');
 
-    const addQuestionBlock = () => {
+    const addQuestionBlock = (prefill = null) => {
         questionCount += 1;
         const n = questionCount;
 
@@ -386,14 +398,74 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
 
         questionsContainer().appendChild(block);
+
+        if (prefill) {
+            const typeSel = block.querySelector('.q-type');
+            typeSel.value = prefill.type === 'essay' ? 'essay' : 'mcq';
+            if (typeSel.value === 'essay') block.querySelector('.q-mcq').style.display = 'none';
+
+            block.querySelector('.q-text').value = prefill.text || '';
+            block.querySelector('.q-marks').value = prefill.marks || 1;
+
+            const choiceInputs = [...block.querySelectorAll('.q-choice')];
+            const correctIndex = (prefill.choices || []).indexOf(prefill.correctAnswer);
+
+            (prefill.choices || []).slice(0, 4).forEach((choice, i) => {
+                choiceInputs[i].value = choice;
+            });
+
+            if (correctIndex >= 0 && correctIndex < 4) {
+                block.querySelectorAll('.q-correct')[correctIndex].checked = true;
+            }
+        }
+
+        return block;
     };
 
     window.openAddAssignment = () => {
+        editingAssignmentId = null;
         document.getElementById('addAssignmentForm').reset();
         questionsContainer().innerHTML = '';
         questionCount = 0;
+        document.querySelector('#addAssignmentModal h2').textContent = 'إضافة واجب جديد';
+        document.getElementById('asgSubmitBtn').textContent = 'حفظ الواجب';
         addQuestionBlock();
         document.getElementById('addAssignmentModal').classList.add('active');
+    };
+
+    const openEditAssignment = async (id) => {
+        try {
+            const res = await ApiClient.get(`/assignments/item?id=${id}`);
+            const a = res.data;
+            if (!a) throw new Error('الواجب غير موجود');
+
+            editingAssignmentId = id;
+            document.getElementById('addAssignmentForm').reset();
+            questionsContainer().innerHTML = '';
+            questionCount = 0;
+
+            document.getElementById('asgTitle').value = a.title || '';
+            document.getElementById('asgDescription').value = a.description || '';
+            document.getElementById('asgStart').value = toLocalInput(a.startDate);
+            document.getElementById('asgEnd').value = toLocalInput(a.endDate);
+            document.getElementById('asgDuration').value = a.duration || 60;
+            document.getElementById('asgAttempts').value = a.maxAttempts || 1;
+            document.getElementById('asgRandom').checked = !!a.randomOrder;
+
+            const qs = (a.questions || []).slice().sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
+            if (qs.length === 0) {
+                addQuestionBlock();
+            } else {
+                qs.forEach(q => addQuestionBlock(q));
+            }
+
+            document.querySelector('#addAssignmentModal h2').textContent = 'تعديل الواجب';
+            document.getElementById('asgSubmitBtn').textContent = 'حفظ التعديلات';
+            document.getElementById('addAssignmentModal').classList.add('active');
+
+        } catch (error) {
+            UI.showToast(error.message, 'error');
+        }
     };
 
     const deleteAssignment = async (id) => {
@@ -557,8 +629,13 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         try {
-            await ApiClient.post('/assignments', payload);
-            UI.showToast('تم إنشاء الواجب بنجاح', 'success');
+            if (editingAssignmentId) {
+                await ApiClient.put(`/assignments/item?id=${editingAssignmentId}`, payload);
+                UI.showToast('تم حفظ التعديلات', 'success');
+            } else {
+                await ApiClient.post('/assignments', payload);
+                UI.showToast('تم إنشاء الواجب بنجاح', 'success');
+            }
             document.getElementById('addAssignmentModal').classList.remove('active');
             loadSection('all-assignments');
         } catch (error) {
