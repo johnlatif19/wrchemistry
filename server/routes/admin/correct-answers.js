@@ -32,10 +32,28 @@ module.exports = async (req, res, next) => {
                     const assignmentDoc = await database.collection('assignments').doc(ansData.assignmentId).get();
                     const questionDoc = await database.collection('questions').doc(ansData.questionId).get();
 
+                    const submissionSnapshot = await database.collection('submissions')
+                        .where('assignmentId', '==', ansData.assignmentId)
+                        .where('studentId', '==', ansData.studentId)
+                        .limit(1)
+                        .get();
+
+                    let submission = null;
+                    if (!submissionSnapshot.empty) {
+                        const subDoc = submissionSnapshot.docs[0];
+                        submission = { id: subDoc.id, ...subDoc.data() };
+                    }
+
                     correctAnswers.push({
                         id: doc.id,
                         studentName: userDoc.exists ? userDoc.data().fullName : 'غير معروف',
                         studentCode: userDoc.exists ? userDoc.data().studentCode : 'غير متاح',
+                        studentPhone: userDoc.exists ? (userDoc.data().phone || '') : '',
+                        studentId: ansData.studentId,
+                        assignmentId: ansData.assignmentId,
+                        submissionId: submission ? submission.id : null,
+                        totalScore: submission ? (submission.totalScore === undefined ? null : submission.totalScore) : null,
+                        maxScore: submission ? (submission.maxScore === undefined ? null : submission.maxScore) : null,
                         assignmentTitle: assignmentDoc.exists ? assignmentDoc.data().title : 'غير معروف',
                         questionText: questionDoc.exists ? questionDoc.data().text : 'غير متاح',
                         choices: questionDoc.exists ? questionDoc.data().choices : [],
