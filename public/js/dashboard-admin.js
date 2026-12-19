@@ -1,3 +1,12 @@
+// إغلاق المودالات من غير onclick داخل الـ HTML
+// (عشان نقدر نشيل 'unsafe-inline' من الـ CSP)
+document.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-close]');
+    if (!btn) return;
+    const target = document.getElementById(btn.getAttribute('data-close'));
+    if (target) target.classList.remove('active');
+});
+
 document.addEventListener('DOMContentLoaded', () => {
     const logoutBtn = document.getElementById('adminLogoutBtn');
     const navItems = document.querySelectorAll('.nav-item');
