@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    const loadResults = async () => {
+    const loadResults = async (mode) => {
         loadingState.classList.remove('hidden');
         assignmentsGrid.classList.add('hidden');
         emptyState.classList.add('hidden');
@@ -43,7 +43,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 card.className = 'assignment-card';
 
                 let value;
-                if (r.totalScore === null || r.totalScore === undefined) {
+                if (mode === 'completed') {
+                    value = '<span class="result-done">تم التسليم</span>';
+                } else if (r.totalScore === null || r.totalScore === undefined) {
                     value = '<span class="result-pending">هيتصحح ويتم الرد</span>';
                 } else {
                     value = `<span class="result-score">${r.totalScore} من ${r.maxScore}</span>`;
@@ -115,8 +117,8 @@ document.addEventListener('DOMContentLoaded', () => {
             navItems.forEach(nav => nav.classList.remove('active'));
             e.target.classList.add('active');
             currentTab = e.target.dataset.tab;
-            if (currentTab === 'results') {
-                loadResults();
+            if (currentTab === 'results' || currentTab === 'completed') {
+                loadResults(currentTab);
             } else {
                 loadAssignments(currentTab);
             }
@@ -124,7 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     retryBtn.addEventListener('click', () => {
-        if (currentTab === 'results') loadResults();
+        if (currentTab === 'results' || currentTab === 'completed') loadResults(currentTab);
         else loadAssignments(currentTab);
     });
 
