@@ -21,6 +21,16 @@ module.exports = async (req, res, next) => {
                     .where('status', '==', 'published')
                     .get();
 
+                // الواجبات اللي الطالب سلّمها خلاص مش بتظهر في المتاح
+                const doneIds = new Set();
+                const mySubmissions = await database.collection('submissions')
+                    .where('studentId', '==', req.user.uid)
+                    .get();
+                mySubmissions.forEach(d => {
+                    const sub = d.data();
+                    if (sub.assignmentId) doneIds.add(sub.assignmentId);
+                });
+
                 const assignments = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
@@ -31,6 +41,7 @@ module.exports = async (req, res, next) => {
                     if (status === 'available' && !((!hasStart || data.startDate <= now) && (!hasEnd || data.endDate >= now))) return;
                     if (status === 'completed' && !(hasEnd && data.endDate < now)) return;
                     if (!['upcoming', 'available', 'completed'].includes(status)) return;
+                    if (status === 'available' && doneIds.has(doc.id)) return;
 
                     assignments.push({
                         id: doc.id,
