@@ -28,13 +28,13 @@ module.exports = async (req, res, next) => {
                 if (req.method === 'GET') {
                     const questionsSnapshot = await database.collection('questions')
                         .where('assignmentId', '==', assignmentId)
-                        .orderBy('order', 'asc')
                         .get();
 
                     const questions = [];
                     questionsSnapshot.forEach(doc => {
                         questions.push({ id: doc.id, ...doc.data() });
                     });
+                    questions.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
                     return res.status(200).json({
                         status: 'success',
