@@ -170,8 +170,68 @@ const gradeEssay = async (answerId, adminUsername, score, feedback) => {
     return { success: true };
 };
 
+// مسح تصحيح مقالي: الدرجة بترجع فاضية والمقال يرجع لقائمة المعلق
+const ungradeEssay = async (answerId) => {
+    const database = db();
+    const answerRef = database.collection('answers').doc(answerId);
+    const answerDoc = await answerRef.get();
+
+    if (!answerDoc.exists) {
+        throw new BadRequestError('الإجابة غير موجودة.');
+    }
+
+    const answerData = answerDoc.data();
+    if (answerData.type !== 'essay') {
+        throw new BadRequestError('هذه الإجابة ليست مقالية.');
+    }
+
+    await answerRef.update({
+        score: null,
+        feedback: '',
+        status: 'pending',
+        gradedBy: null,
+        gradedAt: null
+    });
+
+    const submissionSnapshot = await database
+        .collection('submissions')
+        .where('assignmentId', '==', answerData.assignmentId)
+        .where('studentId', '==', answerData.studentId)
+        .limit(1)
+        .get();
+
+    if (!submissionSnapshot.empty) {
+        const submissionDoc = submissionSnapshot.docs[0];
+        const allAnswersSnapshot = await database
+            .collection('answers')
+            .where('assignmentId', '==', answerData.assignmentId)
+            .where('studentId', '==', answerData.studentId)
+            .get();
+
+        let newTotalScore = 0;
+        let allGraded = true;
+
+        allAnswersSnapshot.forEach(doc => {
+            const ans = doc.data();
+            if (ans.score !== null && ans.score !== undefined) {
+                newTotalScore += ans.score;
+            } else {
+                allGraded = false;
+            }
+        });
+
+        await database.collection('submissions').doc(submissionDoc.id).update({
+            totalScore: allGraded ? newTotalScore : null,
+            status: allGraded ? 'fully_graded' : 'partially_graded'
+        });
+    }
+
+    return { success: true };
+};
+
 module.exports = {
     calculateMCQScore,
     processAutoGrading,
-    gradeEssay
+    gradeEssay,
+    ungradeEssay
 };
