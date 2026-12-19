@@ -14,7 +14,7 @@ module.exports = async (req, res, next) => {
 
             const incidentId = req.query.id;
             if (!incidentId) {
-                return next(new BadRequestError('معرف الحادثة مطلوب.'));
+                return next();
             }
 
             try {
