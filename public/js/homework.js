@@ -20,6 +20,68 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const reviewModal = document.getElementById('reviewModal');
+    const reviewBody = document.getElementById('reviewBody');
+    const reviewTitle = document.getElementById('reviewTitle');
+
+    const closeReview = () => {
+        reviewModal.classList.add('hidden');
+        reviewBody.innerHTML = '';
+    };
+
+    document.getElementById('reviewClose').addEventListener('click', closeReview);
+    reviewModal.addEventListener('click', (e) => {
+        if (e.target === reviewModal) closeReview();
+    });
+
+    const openReview = async (submissionId) => {
+        reviewBody.innerHTML = '<div class="review-empty">جاري التحميل...</div>';
+        reviewModal.classList.remove('hidden');
+
+        try {
+            const res = await ApiClient.get(`/submissions/${submissionId}-answers?id=${submissionId}`);
+            const answers = res.data || [];
+
+            if (answers.length === 0) {
+                reviewBody.innerHTML = '<div class="review-empty">مفيش إجابات محفوظة للواجب ده.</div>';
+                return;
+            }
+
+            let html = '';
+            answers.forEach((a, i) => {
+                const isEssay = a.questionType === 'essay' || a.type === 'essay';
+                let stateClass = '';
+                if (!isEssay && a.isCorrect === true) stateClass = 'correct';
+                if (!isEssay && a.isCorrect === false) stateClass = 'wrong';
+
+                html += `<div class="review-item ${stateClass}">`;
+                html += `<div class="review-q">${i + 1}. ${a.questionText || 'سؤال'}</div>`;
+
+                if (isEssay) {
+                    html += `<div class="review-line"><b>إجابتك:</b> ${a.textAnswer || '—'}</div>`;
+                    if (a.score === null || a.score === undefined) {
+                        html += '<div class="review-line">هيتصحح ويتم الرد</div>';
+                    } else {
+                        html += `<div class="review-score">${a.score} من ${a.maxMarks}</div>`;
+                        if (a.feedback) html += `<div class="review-line"><b>ملاحظة الأستاذ:</b> ${a.feedback}</div>`;
+                    }
+                } else {
+                    html += `<div class="review-line"><b>إجابتك:</b> ${a.selectedChoice || 'مفيش إجابة'}</div>`;
+                    if (a.correctAnswer) {
+                        html += `<div class="review-line"><b>الإجابة الصحيحة:</b> ${a.correctAnswer}</div>`;
+                    }
+                    html += `<div class="review-score">${a.score || 0} من ${a.maxMarks}</div>`;
+                }
+
+                html += '</div>';
+            });
+
+            reviewBody.innerHTML = html;
+        } catch (error) {
+            reviewBody.innerHTML = `<div class="review-empty">${error.message}</div>`;
+        }
+    };
+
     const loadResults = async (mode) => {
         loadingState.classList.remove('hidden');
         assignmentsGrid.classList.add('hidden');
@@ -54,7 +116,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 card.innerHTML = `
                     <h3>${r.assignmentTitle || 'واجب'}</h3>
                     <div class="result-line">${value}</div>
+                    <div class="result-actions">
+                        <button class="btn-review" data-submission="${r.id}">عرض</button>
+                    </div>
                 `;
+
+                card.querySelector('.btn-review').addEventListener('click', () => openReview(r.id));
 
                 assignmentsGrid.appendChild(card);
             });
