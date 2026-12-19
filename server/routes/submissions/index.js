@@ -64,17 +64,26 @@ module.exports = async (req, res, next) => {
                     throw new BadRequestError('انتهى الوقت المخصص لتسليم هذا الواجب.');
                 }
 
-                const gradingResult = await processAutoGrading(assignmentId, req.user.uid, answers);
-
-                // نقفل المحاولة عشان متتحسبش كإنها لسه شغالة
+                let timing = {};
                 if (attemptId) {
-                    try {
+                    const attemptDoc = await database.collection('attempts').doc(attemptId).get();
+                    if (attemptDoc.exists) {
+                        const attempt = attemptDoc.data();
+                        const startedAt = attempt.startedAt ? new Date(attempt.startedAt) : null;
+                        const elapsed = startedAt ? Math.max(0, Math.round((now - startedAt) / 1000)) : null;
+                        timing = {
+                            startedAt: attempt.startedAt || null,
+                            durationSeconds: elapsed
+                        };
                         await database.collection('attempts').doc(attemptId).update({
-                            status: 'submitted',
-                            submittedAt: now.toISOString()
+                            submittedAt: now.toISOString(),
+                            durationSeconds: elapsed,
+                            status: 'submitted'
                         });
-                    } catch (e) { /* المحاولة ممكن تكون اتحذفت */ }
+                    }
                 }
+
+                const gradingResult = await processAutoGrading(assignmentId, req.user.uid, answers, timing);
 
                 await logAction('SUBMISSION_CREATED', req.user.uid, { assignmentId, attemptId }, req.ip);
 
