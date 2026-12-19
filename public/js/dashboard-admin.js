@@ -278,7 +278,6 @@ document.addEventListener('DOMContentLoaded', () => {
                                         <th>العنوان</th>
                                         <th>يبدأ</th>
                                         <th>ينتهي</th>
-                                        <th>المدة</th>
                                         <th>الأسئلة</th>
                                         <th>المحاولات</th>
                                         <th>إجراءات</th>
@@ -292,7 +291,6 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <td>${a.title}</td>
                                 <td>${formatDateTime(a.startDate)}</td>
                                 <td>${formatDateTime(a.endDate)}</td>
-                                <td>${a.duration} د</td>
                                 <td>${a.questionsCount === null || a.questionsCount === undefined ? '-' : a.questionsCount}</td>
                                 <td>${a.maxAttempts}</td>
                                 <td>
@@ -448,7 +446,6 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('asgDescription').value = a.description || '';
             document.getElementById('asgStart').value = toLocalInput(a.startDate);
             document.getElementById('asgEnd').value = toLocalInput(a.endDate);
-            document.getElementById('asgDuration').value = a.duration || 60;
             document.getElementById('asgAttempts').value = a.maxAttempts || 1;
             document.getElementById('asgRandom').checked = !!a.randomOrder;
 
@@ -622,7 +619,6 @@ document.addEventListener('DOMContentLoaded', () => {
             description,
             startDate: startDate.toISOString(),
             endDate: endDate.toISOString(),
-            duration: Number(document.getElementById('asgDuration').value) || 60,
             maxAttempts: Number(document.getElementById('asgAttempts').value) || 1,
             randomOrder: document.getElementById('asgRandom').checked,
             questions
