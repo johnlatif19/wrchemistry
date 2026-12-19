@@ -38,6 +38,12 @@
         .btn-edit { background: var(--warning); color: white; margin-left: 5px; }
         .btn-delete { background: var(--error); color: white; }
         .btn-grade { background: var(--primary); color: white; }
+        .section-toolbar {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 15px; margin-bottom: 15px;
+        }
+        .btn-toolbar { padding: 10px 18px; font-size: 14px; border: none; border-radius: 6px; cursor: pointer; font-family: inherit; font-weight: 600; }
+        .toolbar-count { color: var(--text-muted); font-size: 14px; }
     </style>
 </head>
 <body>
@@ -80,6 +86,39 @@
         </main>
     </div>
 
+
+    <div id="addStudentModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>إضافة طالب جديد</h2>
+                <button class="modal-close" data-close="addStudentModal">&times;</button>
+            </div>
+            <form id="addStudentForm">
+                <div class="form-group">
+                    <label>الاسم بالكامل</label>
+                    <input type="text" id="addFullName" required>
+                </div>
+                <div class="form-group">
+                    <label>كود الطالب</label>
+                    <input type="text" id="addStudentCode" required>
+                </div>
+                <div class="form-group">
+                    <label>البريد الإلكتروني</label>
+                    <input type="email" id="addEmail" required>
+                </div>
+                <div class="form-group">
+                    <label>كلمة المرور</label>
+                    <input type="password" id="addPassword" autocomplete="new-password" minlength="6" required>
+                </div>
+                <div class="form-group">
+                    <label>رقم الهاتف <span style="color: var(--text-muted); font-weight: 400;">(اختياري)</span></label>
+                    <input type="tel" id="addPhone">
+                </div>
+                <button type="submit" class="btn-primary" style="width: 100%;">إضافة الطالب</button>
+            </form>
+        </div>
+    </div>
+
     <div id="editStudentModal" class="modal-overlay">
         <div class="modal-content">
             <div class="modal-header">
@@ -102,7 +141,11 @@
                 </div>
                 <div class="form-group">
                     <label>رقم الهاتف</label>
-                    <input type="tel" id="editPhone" required>
+                    <input type="tel" id="editPhone">
+                </div>
+                <div class="form-group">
+                    <label>كلمة مرور جديدة <span style="color: var(--text-muted); font-weight: 400;">(اتركها فاضية لو مش عايز تغيّرها)</span></label>
+                    <input type="password" id="editPassword" autocomplete="new-password" minlength="6">
                 </div>
                 <button type="submit" class="btn-primary" style="width: 100%;">حفظ التعديلات</button>
             </form>
