@@ -84,7 +84,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2>تعديل بيانات الطالب</h2>
-                <button class="modal-close" onclick="document.getElementById('editStudentModal').classList.remove('active')">&times;</button>
+                <button class="modal-close" data-close="editStudentModal">&times;</button>
             </div>
             <form id="editStudentForm">
                 <input type="hidden" id="editStudentId">
@@ -113,7 +113,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2>تصحيح المقال</h2>
-                <button class="modal-close" onclick="document.getElementById('gradeEssayModal').classList.remove('active')">&times;</button>
+                <button class="modal-close" data-close="gradeEssayModal">&times;</button>
             </div>
             <form id="gradeEssayForm">
                 <input type="hidden" id="gradeAnswerId">
