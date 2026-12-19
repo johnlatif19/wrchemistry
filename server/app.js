@@ -86,6 +86,7 @@ app.use('/api/admin/incorrect-answers', require('./routes/admin/incorrect-answer
 app.use('/api/admin/students/create', require('./routes/admin/create-student'));
 app.use('/api/admin/students', require('./routes/admin/student-edit'));
 app.use('/api/admin/students', require('./routes/admin/students'));
+app.use('/api/admin/assignments', require('./routes/admin/assignments'));
 app.use('/api/admin/settings', require('./routes/admin/settings'));
 app.use('/api/admin/audit-logs', require('./routes/admin/audit-logs'));
 
