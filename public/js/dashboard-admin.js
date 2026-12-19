@@ -56,7 +56,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    let activeSection = 'dashboard';
+
     const loadSection = async (section) => {
+        activeSection = section;
         sectionContent.innerHTML = `
             <div class="loading-state">
                 <span class="spinner"></span>
@@ -148,27 +151,36 @@ document.addEventListener('DOMContentLoaded', () => {
                             <thead>
                                 <tr>
                                     <th>الطالب</th>
+                                    <th>التليفون</th>
                                     <th>الواجب</th>
                                     <th>السؤال</th>
                                     <th>إجابته</th>
                                     <th>الإجابة الصحيحة</th>
                                     ${isCorrect ? '' : '<th>الدرجة المفقودة</th>'}
+                                    <th>الناتج</th>
+                                    <th>إجراءات</th>
                                 </tr>
                             </thead>
                             <tbody>
                 `;
                 if (data.data.length === 0) {
-                    html += `<tr><td colspan="6" style="text-align: center;">لا توجد إجابات.</td></tr>`;
+                    html += `<tr><td colspan="9" style="text-align: center;">لا توجد إجابات.</td></tr>`;
                 } else {
                     data.data.forEach(item => {
+                        const scoreText = (item.totalScore === null || item.totalScore === undefined)
+                            ? 'قيد التصحيح'
+                            : `${item.totalScore} من ${item.maxScore}`;
                         html += `
                             <tr>
                                 <td>${item.studentName}${item.studentCode ? ` (${item.studentCode})` : ''}</td>
+                                <td dir="ltr" style="text-align:center;">${item.studentPhone || '—'}</td>
                                 <td>${item.assignmentTitle}</td>
                                 <td>${item.questionText}</td>
                                 <td>${item.selectedAnswer}</td>
                                 <td>${item.correctAnswer}</td>
                                 ${isCorrect ? '' : `<td>${item.marksLost}</td>`}
+                                <td>${scoreText}</td>
+                                <td><button class="btn-sm btn-edit" data-action="view-answers" data-student="${item.studentId}" data-assignment="${item.assignmentId}">عرض</button></td>
                             </tr>
                         `;
                     });
@@ -186,26 +198,37 @@ document.addEventListener('DOMContentLoaded', () => {
                             <thead>
                                 <tr>
                                     <th>الطالب</th>
+                                    <th>التليفون</th>
                                     <th>الواجب</th>
                                     <th>السؤال</th>
-                                    <th>الدرجة القصوى</th>
-                                    <th>إجراء</th>
+                                    <th>إجابة الطالب</th>
+                                    <th>الدرجة</th>
+                                    <th>الحالة</th>
+                                    <th>إجراءات</th>
                                 </tr>
                             </thead>
                             <tbody>
                 `;
                 if (data.data.length === 0) {
-                    html += `<tr><td colspan="5" style="text-align: center;">لا توجد مقالات معلقة.</td></tr>`;
+                    html += `<tr><td colspan="8" style="text-align: center;">لا توجد مقالات.</td></tr>`;
                 } else {
                     data.data.forEach(essay => {
+                        const graded = essay.score !== null && essay.score !== undefined;
+                        const shortText = (essay.textAnswer || '').length > 40
+                            ? `${essay.textAnswer.substring(0, 40)}...`
+                            : (essay.textAnswer || '—');
                         html += `
                             <tr>
                                 <td>${essay.studentName}${essay.studentCode ? ` (${essay.studentCode})` : ''}</td>
+                                <td dir="ltr" style="text-align:center;">${essay.studentPhone || '—'}</td>
                                 <td>${essay.assignmentName}</td>
-                                <td>${essay.questionText.substring(0, 30)}...</td>
-                                <td>${essay.maxMarks}</td>
+                                <td>${(essay.questionText || '').substring(0, 30)}...</td>
+                                <td>${shortText}</td>
+                                <td>${graded ? `${essay.score} من ${essay.maxMarks}` : `من ${essay.maxMarks}`}</td>
+                                <td>${graded ? 'تم التصحيح' : 'معلق'}</td>
                                 <td>
-                                    <button class="btn-sm btn-grade" data-action="grade-essay" data-id="${essay.answerId}">تصحيح</button>
+                                    <button class="btn-sm btn-grade" data-action="grade-essay" data-id="${essay.answerId}">${graded ? 'تعديل' : 'تصحيح'}</button>
+                                    ${graded ? `<button class="btn-sm btn-delete" data-action="ungrade-essay" data-id="${essay.answerId}">مسح</button>` : ''}
                                 </td>
                             </tr>
                         `;
@@ -340,8 +363,13 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (action === 'delete-student') {
             window.deleteStudent(id);
         } else if (action === 'grade-essay') {
-            const essay = currentEssays.find(x => x.answerId === id);
+            let essay = currentEssays.find(x => x.answerId === id);
+            if (!essay) essay = currentStudentAnswers.find(x => x.answerId === id);
             if (essay) window.openGradeEssay(essay);
+        } else if (action === 'ungrade-essay') {
+            window.ungradeEssay(id);
+        } else if (action === 'view-answers') {
+            window.openStudentAnswers(btn.dataset.student, btn.dataset.assignment);
         } else if (action === 'resolve-incident') {
             window.resolveIncident(id);
         }
@@ -543,13 +571,104 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    let reviewContext = null;
+    let currentStudentAnswers = [];
+
+    const escapeHtml = (str) => String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const renderStudentAnswers = (data) => {
+        const { student, assignment, submission, answers } = data;
+
+        document.getElementById('saTitle').textContent = `${student.fullName} — ${assignment.title}`;
+
+        let summary = `<span>التليفون: <span dir="ltr">${student.phone || 'غير متاح'}</span></span>`;
+        if (submission) {
+            const scoreText = (submission.totalScore === null || submission.totalScore === undefined)
+                ? 'قيد التصحيح'
+                : `${submission.totalScore} من ${submission.maxScore}`;
+            summary += `<span>الناتج: ${scoreText}</span>`;
+        }
+        document.getElementById('saSummary').innerHTML = summary;
+
+        if (!answers || answers.length === 0) {
+            document.getElementById('saBody').innerHTML = '<p style="text-align:center;padding:20px;color:#64748b;">مفيش إجابات محفوظة.</p>';
+            return;
+        }
+
+        let html = '';
+        answers.forEach((a, i) => {
+            const isEssay = a.type === 'essay';
+            const stateClass = isEssay ? '' : (a.isCorrect === true ? 'sa-correct' : (a.isCorrect === false ? 'sa-wrong' : ''));
+            const graded = a.score !== null && a.score !== undefined;
+
+            html += `<div class="sa-item ${stateClass}">`;
+            html += `<div class="sa-q">${i + 1}. ${escapeHtml(a.questionText)}</div>`;
+
+            if (isEssay) {
+                html += `<div class="sa-line"><b>إجابته:</b> ${escapeHtml(a.textAnswer || '—')}</div>`;
+                html += `<div class="sa-line"><b>الدرجة:</b> ${graded ? `${a.score} من ${a.maxMarks}` : 'لسه متصححش'}</div>`;
+                if (a.feedback) html += `<div class="sa-line"><b>ملاحظتك:</b> ${escapeHtml(a.feedback)}</div>`;
+                html += `<div class="sa-actions">
+                    <button class="btn-sm btn-grade" data-action="grade-essay" data-id="${a.answerId}">${graded ? 'تعديل' : 'تصحيح'}</button>
+                    ${graded ? `<button class="btn-sm btn-delete" data-action="ungrade-essay" data-id="${a.answerId}">مسح</button>` : ''}
+                </div>`;
+            } else {
+                html += `<div class="sa-line"><b>إجابته:</b> ${escapeHtml(a.selectedChoice || 'مفيش إجابة')}</div>`;
+                html += `<div class="sa-line"><b>الإجابة الصحيحة:</b> ${escapeHtml(a.correctAnswer || '—')}</div>`;
+                html += `<div class="sa-score">${a.score || 0} من ${a.maxMarks}</div>`;
+            }
+
+            html += '</div>';
+        });
+
+        document.getElementById('saBody').innerHTML = html;
+    };
+
+    window.openStudentAnswers = async (studentId, assignmentId) => {
+        reviewContext = { studentId, assignmentId };
+        document.getElementById('saTitle').textContent = 'إجابات الطالب';
+        document.getElementById('saSummary').innerHTML = '';
+        document.getElementById('saBody').innerHTML = '<p style="text-align:center;padding:20px;color:#64748b;">جاري التحميل...</p>';
+        document.getElementById('studentAnswersModal').classList.add('active');
+
+        try {
+            const res = await ApiClient.get(`/admin/student-answers?assignmentId=${assignmentId}&studentId=${studentId}`);
+            currentStudentAnswers = (res.data && res.data.answers) || [];
+            renderStudentAnswers(res.data);
+        } catch (error) {
+            document.getElementById('saBody').innerHTML = `<p style="text-align:center;padding:20px;color:#b91c1c;">${escapeHtml(error.message)}</p>`;
+        }
+    };
+
+    // بعد أي تصحيح أو مسح: نحدّث المودال لو مفتوح، والجدول اللي المستخدم واقف عليه
+    const refreshAfterGrading = () => {
+        if (reviewContext) {
+            window.openStudentAnswers(reviewContext.studentId, reviewContext.assignmentId);
+        }
+        if (activeSection === 'essay-grading' || activeSection === 'correct-answers' || activeSection === 'incorrect-answers') {
+            loadSection(activeSection);
+        }
+    };
+
+    window.ungradeEssay = async (answerId) => {
+        if (!confirm('تمسح تصحيح المقال ده؟ الدرجة هتتشال والمقال يرجع للمعلق.')) return;
+        try {
+            await ApiClient.post('/grading/essay-reset', { answerId });
+            UI.showToast('تم مسح التصحيح', 'success');
+            refreshAfterGrading();
+        } catch (error) {
+            UI.showToast(error.message, 'error');
+        }
+    };
+
     window.openGradeEssay = (essay) => {
         document.getElementById('gradeAnswerId').value = essay.answerId;
         document.getElementById('essayTextPreview').textContent = essay.textAnswer || 'لا يوجد نص.';
         document.getElementById('maxMarksDisplay').textContent = essay.maxMarks;
         document.getElementById('essayScore').max = essay.maxMarks;
-        document.getElementById('essayScore').value = '';
-        document.getElementById('essayFeedback').value = '';
+        document.getElementById('essayScore').value = (essay.score === null || essay.score === undefined) ? '' : essay.score;
+        document.getElementById('essayFeedback').value = essay.feedback || '';
         document.getElementById('gradeEssayModal').classList.add('active');
     };
 
@@ -651,7 +770,7 @@ document.addEventListener('DOMContentLoaded', () => {
             await ApiClient.post('/grading/essay-submit', { answerId, score: Number(score), feedback });
             UI.showToast('تم حفظ الدرجة بنجاح', 'success');
             document.getElementById('gradeEssayModal').classList.remove('active');
-            loadSection('essay-grading');
+            refreshAfterGrading();
         } catch (error) {
             UI.showToast(error.message, 'error');
         }
