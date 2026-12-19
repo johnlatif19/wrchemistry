@@ -30,6 +30,7 @@ module.exports = async (req, res, next) => {
                     if (status === 'upcoming' && !(hasStart && data.startDate > now)) return;
                     if (status === 'available' && !((!hasStart || data.startDate <= now) && (!hasEnd || data.endDate >= now))) return;
                     if (status === 'completed' && !(hasEnd && data.endDate < now)) return;
+                    if (!['upcoming', 'available', 'completed'].includes(status)) return;
 
                     assignments.push({
                         id: doc.id,
