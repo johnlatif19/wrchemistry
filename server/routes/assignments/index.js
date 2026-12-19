@@ -25,9 +25,11 @@ module.exports = async (req, res, next) => {
                 snapshot.forEach(doc => {
                     const data = doc.data();
 
-                    if (status === 'upcoming' && !(data.startDate > now)) return;
-                    if (status === 'available' && !(data.startDate <= now && data.endDate >= now)) return;
-                    if (status === 'completed' && !(data.endDate < now)) return;
+                    const hasStart = Boolean(data.startDate);
+                    const hasEnd = Boolean(data.endDate);
+                    if (status === 'upcoming' && !(hasStart && data.startDate > now)) return;
+                    if (status === 'available' && !((!hasStart || data.startDate <= now) && (!hasEnd || data.endDate >= now))) return;
+                    if (status === 'completed' && !(hasEnd && data.endDate < now)) return;
 
                     assignments.push({
                         id: doc.id,
@@ -40,7 +42,7 @@ module.exports = async (req, res, next) => {
                     });
                 });
 
-                assignments.sort((a, b) => String(a.endDate).localeCompare(String(b.endDate)));
+                assignments.sort((a, b) => String(a.endDate || '9999').localeCompare(String(b.endDate || '9999')));
 
                 return res.status(200).json({
                     status: 'success',
@@ -59,9 +61,9 @@ module.exports = async (req, res, next) => {
                 if (authErr) return next(authErr);
 
                 try {
-                    const { title, description, startDate, endDate, maxAttempts, randomOrder, monitorPolicy, questions } = req.body;
+                    const { title, description, maxAttempts, randomOrder, monitorPolicy, questions } = req.body;
 
-                    if (!title || !startDate || !endDate || !questions || questions.length === 0) {
+                    if (!title || !questions || questions.length === 0) {
                         throw new BadRequestError('بيانات الواجب غير مكتملة.');
                     }
 
@@ -72,8 +74,8 @@ module.exports = async (req, res, next) => {
                     const assignmentData = {
                         title,
                         description: description || '',
-                        startDate,
-                        endDate,
+                        startDate: null,
+                        endDate: null,
                         duration: null,
                         maxAttempts: Number(maxAttempts) || 1,
                         randomOrder: Boolean(randomOrder),
@@ -95,7 +97,7 @@ module.exports = async (req, res, next) => {
                             text: q.text || '',
                             imageUrl: q.imageUrl || null,
                             choices: q.choices || [],
-                            correctAnswer: q.correctAnswer,
+                            correctAnswer: q.correctAnswer || null,
                             marks: Number(q.marks) || 1,
                             explanation: q.explanation || '',
                             order: index
