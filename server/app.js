@@ -64,6 +64,7 @@ app.use('/api/submissions', require('./routes/submissions/index'));
 // Grading
 app.use('/api/grading/pending-essays', require('./routes/grading/pending-essays'));
 app.use('/api/grading/essay-submit', require('./routes/grading/essay-submit'));
+app.use('/api/grading/essay-reset', require('./routes/grading/essay-reset'));
 app.use('/api/grading/essay-publish', require('./routes/grading/essay-publish'));
 app.use('/api/grading/auto-grade', require('./routes/grading/auto-grade'));
 
@@ -81,6 +82,7 @@ app.use('/api/uploads/attachment', require('./routes/uploads/attachment-[id]'));
 // Admin
 app.use('/api/admin/stats', require('./routes/admin/stats'));
 app.use('/api/admin/correct-answers', require('./routes/admin/correct-answers'));
+app.use('/api/admin/student-answers', require('./routes/admin/student-answers'));
 app.use('/api/admin/incorrect-answers', require('./routes/admin/incorrect-answers'));
 // student-edit لازم ييجي قبل students: الأول بيتعامل مع PUT ?id= والتاني مع GET للقائمة
 app.use('/api/admin/students/create', require('./routes/admin/create-student'));
