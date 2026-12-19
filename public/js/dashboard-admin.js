@@ -91,7 +91,6 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <thead>
                                     <tr>
                                         <th>الاسم</th>
-                                        <th>الكود</th>
                                         <th>الإيميل</th>
                                         <th>الهاتف</th>
                                         <th>تاريخ التسجيل</th>
@@ -104,7 +103,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         html += `
                             <tr>
                                 <td>${student.fullName}</td>
-                                <td>${student.studentCode}</td>
                                 <td>${student.email}</td>
                                 <td>${student.phone || '-'}</td>
                                 <td>${new Date(student.createdAt).toLocaleDateString('ar-EG')}</td>
@@ -147,7 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     data.data.forEach(item => {
                         html += `
                             <tr>
-                                <td>${item.studentName} (${item.studentCode})</td>
+                                <td>${item.studentName}${item.studentCode ? ` (${item.studentCode})` : ''}</td>
                                 <td>${item.assignmentTitle}</td>
                                 <td>${item.questionText}</td>
                                 <td>${item.selectedAnswer}</td>
@@ -184,7 +182,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     data.data.forEach(essay => {
                         html += `
                             <tr>
-                                <td>${essay.studentName} (${essay.studentCode})</td>
+                                <td>${essay.studentName}${essay.studentCode ? ` (${essay.studentCode})` : ''}</td>
                                 <td>${essay.assignmentName}</td>
                                 <td>${essay.questionText.substring(0, 30)}...</td>
                                 <td>${essay.maxMarks}</td>
@@ -285,7 +283,6 @@ document.addEventListener('DOMContentLoaded', () => {
     window.openEditStudent = (student) => {
         document.getElementById('editStudentId').value = student.uid;
         document.getElementById('editFullName').value = student.fullName;
-        document.getElementById('editStudentCode').value = student.studentCode;
         document.getElementById('editEmail').value = student.email;
         document.getElementById('editPhone').value = student.phone;
         document.getElementById('editStudentModal').classList.add('active');
@@ -327,7 +324,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const id = document.getElementById('editStudentId').value;
         const data = {
             fullName: document.getElementById('editFullName').value,
-            studentCode: document.getElementById('editStudentCode').value,
             email: document.getElementById('editEmail').value,
             phone: document.getElementById('editPhone').value
         };
@@ -351,7 +347,6 @@ document.addEventListener('DOMContentLoaded', () => {
             fullName: document.getElementById('addFullName').value.trim(),
             email: document.getElementById('addEmail').value.trim(),
             password: document.getElementById('addPassword').value,
-            studentCode: document.getElementById('addStudentCode').value.trim(),
             phone: document.getElementById('addPhone').value.trim()
         };
 
