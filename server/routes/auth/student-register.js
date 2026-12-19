@@ -2,6 +2,7 @@ const { auth, db } = require('../../services/firebase');
 const { BadRequestError, ConflictError } = require('../../utils/errors');
 const { isValidEmail, isValidPhone } = require('../../utils/sanitize');
 const { logAction } = require('../../services/audit-log');
+const { signInWithPassword, setStudentCookie } = require('../../services/student-auth');
 
 module.exports = async (req, res, next) => {
     if (req.method !== 'POST') {
@@ -9,9 +10,9 @@ module.exports = async (req, res, next) => {
     }
 
     try {
-        const { fullName, email, phone, studentCode, password } = req.body;
+        const { fullName, email, phone, password } = req.body;
 
-        if (!fullName || !email || !phone || !studentCode || !password) {
+        if (!fullName || !email || !phone || !password) {
             throw new BadRequestError('جميع الحقول مطلوبة.');
         }
 
@@ -28,11 +29,6 @@ module.exports = async (req, res, next) => {
         }
 
         const database = db();
-        
-        const existingCode = await database.collection('users').where('studentCode', '==', studentCode).limit(1).get();
-        if (!existingCode.empty) {
-            throw new ConflictError('كود الطالب مسجل بالفعل.');
-        }
 
         const userRecord = await auth().createUser({
             email,
@@ -44,19 +40,20 @@ module.exports = async (req, res, next) => {
             fullName,
             email,
             phone,
-            studentCode,
             role: 'student',
             createdAt: new Date().toISOString()
         });
 
-        const customToken = await auth().createCustomToken(userRecord.uid);
+        // بعد إنشاء الحساب بنسجّل دخوله فوراً عشان الجلسة تبقى شغالة
+        const { idToken } = await signInWithPassword(email, password);
+        setStudentCookie(res, idToken);
 
         await logAction('STUDENT_REGISTERED', userRecord.uid, { email }, req.ip);
 
         return res.status(201).json({
             status: 'success',
             message: 'تم إنشاء الحساب بنجاح.',
-            data: { uid: userRecord.uid, token: customToken }
+            data: { uid: userRecord.uid, token: idToken }
         });
 
     } catch (error) {
