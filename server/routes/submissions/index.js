@@ -58,12 +58,6 @@ module.exports = async (req, res, next) => {
 
                 const assignmentData = assignmentDoc.data();
                 const now = new Date();
-                const endDate = new Date(assignmentData.endDate);
-
-                if (now > endDate) {
-                    throw new BadRequestError('انتهى الوقت المخصص لتسليم هذا الواجب.');
-                }
-
                 let timing = {};
                 if (attemptId) {
                     const attemptDoc = await database.collection('attempts').doc(attemptId).get();
