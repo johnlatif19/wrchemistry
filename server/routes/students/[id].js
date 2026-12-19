@@ -12,7 +12,7 @@ module.exports = async (req, res, next) => {
 
             const studentId = req.query.id;
             if (!studentId) {
-                return next(new NotFoundError('معرف الطالب غير موجود.'));
+                return next();
             }
 
             try {
