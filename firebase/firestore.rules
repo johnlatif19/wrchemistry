@@ -52,7 +52,9 @@ service cloud.firestore {
 
     match /cheatingIncidents/{incidentId} {
       allow read: if isAdmin();
-      allow create: if isAuthenticated();
+      // الطالب يسجل حادثة على نفسه بس، مش على حد تاني
+      allow create: if isAuthenticated()
+        && request.resource.data.studentId == request.auth.uid;
       allow update, delete: if isAdmin();
     }
 
