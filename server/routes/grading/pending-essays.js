@@ -16,9 +16,9 @@ module.exports = async (req, res, next) => {
             try {
                 const database = db();
                 
+                // بنجيب كل المقالات (المعلقة والمصححة) عشان الأستاذ يقدر يعدل أو يمسح
                 const answersSnapshot = await database.collection('answers')
                     .where('type', '==', 'essay')
-                    .where('status', '==', 'pending')
                     .get();
 
                 const pendingEssays = [];
@@ -34,15 +34,28 @@ module.exports = async (req, res, next) => {
                         answerId: doc.id,
                         studentName: userDoc.exists ? userDoc.data().fullName : 'غير معروف',
                         studentCode: userDoc.exists ? userDoc.data().studentCode : 'غير متاح',
+                        studentPhone: userDoc.exists ? (userDoc.data().phone || '') : '',
+                        studentId: answerData.studentId,
                         assignmentName: assignmentDoc.exists ? assignmentDoc.data().title : 'غير معروف',
                         assignmentId: answerData.assignmentId,
                         questionText: questionDoc.exists ? questionDoc.data().text : 'غير متاح',
-                        textAnswer: answerData.textAnswer,
-                        attachmentUrl: answerData.attachmentUrl,
+                        textAnswer: answerData.textAnswer || '',
+                        attachmentUrl: answerData.attachmentUrl || null,
+                        score: answerData.score === undefined ? null : answerData.score,
+                        feedback: answerData.feedback || '',
+                        status: answerData.status || 'pending',
                         maxMarks: answerData.maxMarks,
                         submittedAt: answerData.createdAt
                     });
                 }
+
+                // المعلق الأول
+                pendingEssays.sort((a, b) => {
+                    const aPending = a.status === 'pending' ? 0 : 1;
+                    const bPending = b.status === 'pending' ? 0 : 1;
+                    if (aPending !== bPending) return aPending - bPending;
+                    return String(b.submittedAt || '').localeCompare(String(a.submittedAt || ''));
+                });
 
                 return res.status(200).json({
                     status: 'success',
