@@ -66,6 +66,16 @@ module.exports = async (req, res, next) => {
 
                 const gradingResult = await processAutoGrading(assignmentId, req.user.uid, answers);
 
+                // نقفل المحاولة عشان متتحسبش كإنها لسه شغالة
+                if (attemptId) {
+                    try {
+                        await database.collection('attempts').doc(attemptId).update({
+                            status: 'submitted',
+                            submittedAt: now.toISOString()
+                        });
+                    } catch (e) { /* المحاولة ممكن تكون اتحذفت */ }
+                }
+
                 await logAction('SUBMISSION_CREATED', req.user.uid, { assignmentId, attemptId }, req.ip);
 
                 return res.status(201).json({
