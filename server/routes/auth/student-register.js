@@ -1,5 +1,5 @@
 const { auth, db } = require('../../services/firebase');
-const { BadRequestError, ConflictError } = require('../../utils/errors');
+const { BadRequestError, ConflictError, ForbiddenError } = require('../../utils/errors');
 const { isValidEmail, isValidPhone } = require('../../utils/sanitize');
 const { logAction } = require('../../services/audit-log');
 const { signInWithPassword, setStudentCookie } = require('../../services/student-auth');
@@ -29,6 +29,12 @@ module.exports = async (req, res, next) => {
         }
 
         const database = db();
+
+        // لو الأستاذ قفل التسجيل من الإعدادات، مفيش حد يعمل حساب بنفسه
+        const settingsDoc = await database.collection('settings').doc('global').get();
+        if (settingsDoc.exists && settingsDoc.data().allowRegistration === false) {
+            throw new ForbiddenError('التسجيل مغلق حالياً. تواصل مع الأستاذ.');
+        }
 
         const userRecord = await auth().createUser({
             email,
