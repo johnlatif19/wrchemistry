@@ -3,9 +3,8 @@ const { db } = require('../../services/firebase');
 const { NotFoundError, ForbiddenError } = require('../../utils/errors');
 
 module.exports = async (req, res, next) => {
-    if (req.method !== 'GET') {
-        return res.status(405).json({ message: 'Method Not Allowed' });
-    }
+    // مش GET أو مش فيه id؟ سيبه لـ index.js
+    if (req.method !== 'GET') return next();
 
     authenticateStudent(req, res, async (err) => {
         if (err) return next(err);
@@ -14,7 +13,7 @@ module.exports = async (req, res, next) => {
             const submissionId = req.query.id;
 
             if (!submissionId) {
-                throw new NotFoundError('معرف التسليم غير موجود.');
+                return next();
             }
 
             const database = db();
