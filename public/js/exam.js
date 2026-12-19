@@ -32,13 +32,22 @@ document.addEventListener('DOMContentLoaded', () => {
             const me = await ApiClient.get('/students/me');
             studentName.textContent = me.data.fullName;
 
-            const startRes = await ApiClient.post(`/assignments/${assignmentId}-start?id=${assignmentId}`);
-            attemptId = startRes.data.attemptId;
-            timeLeft = startRes.data.duration * 60;
-            
             const questionsRes = await ApiClient.get(`/assignments/${assignmentId}-questions?id=${assignmentId}`);
-            questionsData = questionsRes.data;
-            
+            questionsData = questionsRes.data || [];
+
+            if (questionsData.length === 0) {
+                examTitle.textContent = 'الواجب لا يحتوي على أسئلة';
+                startExamBtn.classList.add('hidden');
+
+                // بنغيّر النص جوه العناصر، مش textContent للـ container،
+                // لأن زرار البدء نفسه جواه وكان بيتمسح
+                const h2 = examInstruction.querySelector('h2');
+                if (h2) h2.textContent = 'الواجب ده لسه من غير أسئلة';
+                const ul = examInstruction.querySelector('ul');
+                if (ul) ul.innerHTML = '<li>كلّم الأستاذ عشان يضيف الأسئلة.</li>';
+                return;
+            }
+
             examTitle.textContent = 'الامتحان جاهز';
         } catch (error) {
             UI.showToast(error.message, 'error');
@@ -105,7 +114,16 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
+    const renderTimer = () => {
+        const minutes = Math.floor(Math.max(0, timeLeft) / 60);
+        const seconds = Math.max(0, timeLeft) % 60;
+        timerEl.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        if (timeLeft < 300) timerEl.style.color = '#ef4444';
+    };
+
     const startTimer = () => {
+        renderTimer();
+
         timerInterval = setInterval(() => {
             if (timeLeft <= 0) {
                 clearInterval(timerInterval);
@@ -209,17 +227,29 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    startExamBtn.addEventListener('click', () => {
+    // بدء المحاولة بيحصل هنا مش عند تحميل الصفحة،
+    // عشان مجرد فتح الصفحة أو تحديثها مايستهلكش محاولة من الطالب
+    startExamBtn.addEventListener('click', async () => {
         examInstruction.classList.add('hidden');
         loadingState.classList.remove('hidden');
 
-        setTimeout(() => {
+        try {
+            const startRes = await ApiClient.post(`/assignments/${assignmentId}-start?id=${assignmentId}`);
+
+            attemptId = startRes.data.attemptId;
+            timeLeft = Number(startRes.data.remainingSeconds) || (Number(startRes.data.duration) || 60) * 60;
+
             loadingState.classList.add('hidden');
             examContent.classList.remove('hidden');
             renderQuestions();
             startTimer();
             enableMonitoring();
-        }, 1000);
+
+        } catch (error) {
+            loadingState.classList.add('hidden');
+            examInstruction.classList.remove('hidden');
+            UI.showToast(error.message, 'error');
+        }
     });
 
     submitExamBtn.addEventListener('click', () => submitExam(false));
