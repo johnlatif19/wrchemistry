@@ -3,6 +3,8 @@ const { db } = require('../../services/firebase');
 const { NotFoundError, BadRequestError } = require('../../utils/errors');
 
 module.exports = async (req, res, next) => {
+    if (!req.path.endsWith('-questions')) return next();
+
     if (req.method !== 'GET') {
         return res.status(405).json({ message: 'Method Not Allowed' });
     }
