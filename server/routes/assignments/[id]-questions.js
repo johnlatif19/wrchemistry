@@ -35,16 +35,13 @@ module.exports = async (req, res, next) => {
                 throw new BadRequestError('لا يمكنك عرض الأسئلة بعد تسليم الواجب.');
             }
 
-            let questionsQuery = database.collection('questions')
-                .where('assignmentId', '==', assignmentId);
+            // where + orderBy على حقلين مختلفين محتاج composite index،
+            // فبنجيب الأسئلة بالـ assignmentId بس وبنرتبهم في الكود
+            const questionsSnapshot = await database.collection('questions')
+                .where('assignmentId', '==', assignmentId)
+                .get();
 
             const assignmentData = assignmentDoc.data();
-            
-            if (!assignmentData.randomOrder) {
-                questionsQuery = questionsQuery.orderBy('order', 'asc');
-            }
-
-            const questionsSnapshot = await questionsQuery.get();
             const questions = [];
 
             questionsSnapshot.forEach(doc => {
@@ -56,12 +53,15 @@ module.exports = async (req, res, next) => {
                     text: qData.text,
                     imageUrl: qData.imageUrl,
                     choices: qData.choices,
-                    marks: qData.marks
+                    marks: qData.marks,
+                    order: qData.order
                 });
             });
 
             if (assignmentData.randomOrder) {
                 questions.sort(() => Math.random() - 0.5);
+            } else {
+                questions.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
             }
 
             return res.status(200).json({
