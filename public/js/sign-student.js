@@ -14,7 +14,6 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
 
             const fullName = document.getElementById('fullName').value.trim();
-            const studentCode = document.getElementById('studentCode').value.trim();
             const email = document.getElementById('email').value.trim();
             const phone = document.getElementById('phone').value.trim();
             const password = document.getElementById('password').value;
@@ -35,7 +34,6 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 await ApiClient.post('/auth/student-register', {
                     fullName,
-                    studentCode,
                     email,
                     phone,
                     password
