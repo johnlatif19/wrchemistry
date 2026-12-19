@@ -59,7 +59,7 @@ module.exports = async (req, res, next) => {
                 if (authErr) return next(authErr);
 
                 try {
-                    const { title, description, startDate, endDate, duration, maxAttempts, randomOrder, monitorPolicy, questions } = req.body;
+                    const { title, description, startDate, endDate, maxAttempts, randomOrder, monitorPolicy, questions } = req.body;
 
                     if (!title || !startDate || !endDate || !questions || questions.length === 0) {
                         throw new BadRequestError('بيانات الواجب غير مكتملة.');
@@ -74,7 +74,7 @@ module.exports = async (req, res, next) => {
                         description: description || '',
                         startDate,
                         endDate,
-                        duration: Number(duration) || 60,
+                        duration: null,
                         maxAttempts: Number(maxAttempts) || 1,
                         randomOrder: Boolean(randomOrder),
                         monitorPolicy: monitorPolicy || 'warning',
