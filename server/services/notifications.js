@@ -22,8 +22,6 @@ const getUserNotifications = async (userId, limit = 20) => {
     const snapshot = await database
         .collection('notifications')
         .where('userId', '==', userId)
-        .orderBy('createdAt', 'desc')
-        .limit(limit)
         .get();
 
     const notifications = [];
@@ -31,7 +29,9 @@ const getUserNotifications = async (userId, limit = 20) => {
         notifications.push({ id: doc.id, ...doc.data() });
     });
 
-    return notifications;
+    notifications.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+
+    return notifications.slice(0, limit);
 };
 
 const markAsRead = async (notificationId, userId) => {
