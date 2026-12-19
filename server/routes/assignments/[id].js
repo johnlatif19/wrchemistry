@@ -11,8 +11,9 @@ module.exports = async (req, res, next) => {
             if (authErr) return next(authErr);
 
             const assignmentId = req.query.id;
+            // مش طلب لواجب واحد — سيب index.js ياخده (قائمة أو إنشاء)
             if (!assignmentId) {
-                return next(new BadRequestError('معرف الواجب مطلوب.'));
+                return next();
             }
 
             try {
@@ -69,7 +70,7 @@ module.exports = async (req, res, next) => {
                     });
                 }
 
-                return res.status(405).json({ message: 'Method Not Allowed' });
+                return next();
 
             } catch (error) {
                 return next(error);
