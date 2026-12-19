@@ -47,14 +47,51 @@ module.exports = async (req, res, next) => {
                 }
 
                 if (req.method === 'PUT' || req.method === 'PATCH') {
-                    const updateData = req.body;
-                    delete updateData.id;
-                    delete updateData.teacherId;
-                    
-                    await assignmentRef.update({
-                        ...updateData,
-                        updatedAt: new Date().toISOString()
-                    });
+                    const body = { ...req.body };
+                    delete body.id;
+                    delete body.teacherId;
+
+                    // الأسئلة بتتحدث لوحدها في collection/questions، مش جوه وثيقة الواجب
+                    const newQuestions = Array.isArray(body.questions) ? body.questions : null;
+                    delete body.questions;
+
+                    if (Object.keys(body).length > 0) {
+                        await assignmentRef.update({
+                            ...body,
+                            updatedAt: new Date().toISOString()
+                        });
+                    }
+
+                    if (newQuestions) {
+                        // بنستبدل الأسئلة القديمة بالجديدة بالكامل
+                        const oldQuestions = await database.collection('questions')
+                            .where('assignmentId', '==', assignmentId)
+                            .get();
+
+                        const deleteBatch = database.batch();
+                        oldQuestions.forEach(doc => deleteBatch.delete(doc.ref));
+                        await deleteBatch.commit();
+
+                        if (newQuestions.length > 0) {
+                            const addBatch = database.batch();
+                            newQuestions.forEach((q, index) => {
+                                const questionRef = database.collection('questions').doc();
+                                addBatch.set(questionRef, {
+                                    assignmentId,
+                                    type: q.type,
+                                    source: q.source || 'manual',
+                                    text: q.text || '',
+                                    imageUrl: q.imageUrl || null,
+                                    choices: q.choices || [],
+                                    correctAnswer: q.correctAnswer,
+                                    marks: Number(q.marks) || 1,
+                                    explanation: q.explanation || '',
+                                    order: index
+                                });
+                            });
+                            await addBatch.commit();
+                        }
+                    }
 
                     return res.status(200).json({
                         status: 'success',
