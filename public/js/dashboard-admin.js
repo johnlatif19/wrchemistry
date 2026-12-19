@@ -276,8 +276,6 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <thead>
                                     <tr>
                                         <th>العنوان</th>
-                                        <th>يبدأ</th>
-                                        <th>ينتهي</th>
                                         <th>الأسئلة</th>
                                         <th>المحاولات</th>
                                         <th>إجراءات</th>
@@ -289,8 +287,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         html += `
                             <tr>
                                 <td>${a.title}</td>
-                                <td>${formatDateTime(a.startDate)}</td>
-                                <td>${formatDateTime(a.endDate)}</td>
                                 <td>${a.questionsCount === null || a.questionsCount === undefined ? '-' : a.questionsCount}</td>
                                 <td>${a.maxAttempts}</td>
                                 <td>
@@ -444,8 +440,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
             document.getElementById('asgTitle').value = a.title || '';
             document.getElementById('asgDescription').value = a.description || '';
-            document.getElementById('asgStart').value = toLocalInput(a.startDate);
-            document.getElementById('asgEnd').value = toLocalInput(a.endDate);
             document.getElementById('asgAttempts').value = a.maxAttempts || 1;
             document.getElementById('asgRandom').checked = !!a.randomOrder;
 
@@ -595,19 +589,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const title = document.getElementById('asgTitle').value.trim();
         const description = document.getElementById('asgDescription').value.trim();
-        const startRaw = document.getElementById('asgStart').value;
-        const endRaw = document.getElementById('asgEnd').value;
-
-        if (!title || !startRaw || !endRaw) {
-            UI.showToast('العنوان ومواعيد البداية والنهاية مطلوبين', 'error');
-            return;
-        }
-
-        const startDate = new Date(startRaw);
-        const endDate = new Date(endRaw);
-
-        if (endDate <= startDate) {
-            UI.showToast('وقت النهاية لازم يكون بعد البداية', 'error');
+        if (!title) {
+            UI.showToast('عنوان الواجب مطلوب', 'error');
             return;
         }
 
@@ -617,8 +600,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const payload = {
             title,
             description,
-            startDate: startDate.toISOString(),
-            endDate: endDate.toISOString(),
+            startDate: null,
+            endDate: null,
             maxAttempts: Number(document.getElementById('asgAttempts').value) || 1,
             randomOrder: document.getElementById('asgRandom').checked,
             questions
