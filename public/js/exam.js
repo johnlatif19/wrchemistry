@@ -30,14 +30,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const me = await ApiClient.get('/students/me');
             studentName.textContent = me.data.fullName;
 
-            const startRes = await ApiClient.post(`/assignments/${assignmentId}-start?id=${assignmentId}`);
-            attemptId = startRes.data.attemptId;
-            
             const questionsRes = await ApiClient.get(`/assignments/${assignmentId}-questions?id=${assignmentId}`);
             questionsData = questionsRes.data;
-            
+
             examTitle.textContent = 'الامتحان جاهز';
         } catch (error) {
+            examTitle.textContent = 'تعذر تحميل الامتحان';
+            examInstruction.classList.add('hidden');
             UI.showToast(error.message, 'error');
             setTimeout(() => window.location.href = '/homework', 3000);
         }
@@ -210,7 +209,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    startExamBtn.addEventListener('click', () => {
+    startExamBtn.addEventListener('click', async () => {
+        // المحاولة بتتفتح هنا بالظبط، عشان وقت البداية المسجل يبقى وقت الضغط مش وقت فتح الصفحة
+        startExamBtn.disabled = true;
+        try {
+            const startRes = await ApiClient.post(`/assignments/${assignmentId}-start?id=${assignmentId}`);
+            attemptId = startRes.data.attemptId;
+        } catch (error) {
+            UI.showToast(error.message, 'error');
+            setTimeout(() => window.location.href = '/homework', 2500);
+            return;
+        }
+
         examInstruction.classList.add('hidden');
         loadingState.classList.remove('hidden');
 
@@ -219,7 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
             examContent.classList.remove('hidden');
             renderQuestions();
             enableMonitoring();
-        }, 1000);
+        }, 700);
     });
 
     submitExamBtn.addEventListener('click', () => submitExam());
