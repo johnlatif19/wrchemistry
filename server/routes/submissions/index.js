@@ -12,13 +12,14 @@ module.exports = async (req, res, next) => {
                 const database = db();
                 const snapshot = await database.collection('submissions')
                     .where('studentId', '==', req.user.uid)
-                    .orderBy('submittedAt', 'desc')
                     .get();
 
                 const submissions = [];
                 snapshot.forEach(doc => {
                     submissions.push({ id: doc.id, ...doc.data() });
                 });
+
+                submissions.sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
 
                 return res.status(200).json({ status: 'success', data: submissions });
             } catch (error) {
