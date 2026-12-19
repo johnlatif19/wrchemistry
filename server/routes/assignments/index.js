@@ -13,22 +13,22 @@ module.exports = async (req, res, next) => {
                 const { status } = req.query;
                 const database = db();
                 const now = new Date().toISOString();
-                
-                let query = database.collection('assignments').where('status', '==', 'published');
 
-                if (status === 'upcoming') {
-                    query = query.where('startDate', '>', now);
-                } else if (status === 'available') {
-                    query = query.where('startDate', '<=', now).where('endDate', '>=', now);
-                } else if (status === 'completed') {
-                    query = query.where('endDate', '<', now);
-                }
+                // استعلام واحد على status بس، والفلترة والترتيب في الكود.
+                // أي where على أكتر من حقل مع orderBy محتاج composite index في Firestore،
+                // ولو مش متعمول بيرجع 500. كده مفيش أي اعتماد على indexes.
+                const snapshot = await database.collection('assignments')
+                    .where('status', '==', 'published')
+                    .get();
 
-                const snapshot = await query.orderBy('endDate', 'asc').get();
-                
                 const assignments = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
+
+                    if (status === 'upcoming' && !(data.startDate > now)) return;
+                    if (status === 'available' && !(data.startDate <= now && data.endDate >= now)) return;
+                    if (status === 'completed' && !(data.endDate < now)) return;
+
                     assignments.push({
                         id: doc.id,
                         title: data.title,
@@ -39,6 +39,8 @@ module.exports = async (req, res, next) => {
                         maxAttempts: data.maxAttempts
                     });
                 });
+
+                assignments.sort((a, b) => String(a.endDate).localeCompare(String(b.endDate)));
 
                 return res.status(200).json({
                     status: 'success',
