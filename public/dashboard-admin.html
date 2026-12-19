@@ -77,6 +77,20 @@
             padding: 8px 10px; margin-top: 14px;
         }
     </style>
+    <style>
+        .modal-wide { max-width: 760px; width: 95%; }
+        .sa-summary { display: flex; gap: 18px; flex-wrap: wrap; padding: 10px 0 14px; font-size: 14px; color: #334155; border-bottom: 1px solid #e2e8f0; margin-bottom: 14px; }
+        .sa-summary span { background: #f1f5f9; padding: 6px 12px; border-radius: 8px; }
+        .sa-body { max-height: 60vh; overflow-y: auto; }
+        .sa-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+        .sa-item.sa-correct { border-color: #bbf7d0; background: #f0fdf4; }
+        .sa-item.sa-wrong { border-color: #fecaca; background: #fef2f2; }
+        .sa-q { font-weight: 700; color: #1e293b; margin-bottom: 8px; line-height: 1.8; }
+        .sa-line { font-size: 14px; color: #475569; line-height: 1.9; }
+        .sa-line b { color: #1e293b; }
+        .sa-score { font-size: 13px; font-weight: 700; color: #2563EB; margin-top: 6px; }
+        .sa-actions { margin-top: 10px; display: flex; gap: 8px; }
+    </style>
 </head>
 <body>
     <div class="admin-layout">
@@ -218,6 +232,17 @@
                 </div>
                 <button type="submit" class="btn-primary" style="width: 100%;">حفظ التعديلات</button>
             </form>
+        </div>
+    </div>
+
+    <div id="studentAnswersModal" class="modal-overlay">
+        <div class="modal-content modal-wide">
+            <div class="modal-header">
+                <h2 id="saTitle">إجابات الطالب</h2>
+                <button class="modal-close" data-close="studentAnswersModal">&times;</button>
+            </div>
+            <div id="saSummary" class="sa-summary"></div>
+            <div id="saBody" class="sa-body"></div>
         </div>
     </div>
 
