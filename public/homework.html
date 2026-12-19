@@ -10,6 +10,24 @@
         .result-score { font-size: 24px; font-weight: 700; color: #2563EB; }
         .result-pending { font-size: 16px; font-weight: 600; color: #b45309; }
         .result-done { font-size: 16px; font-weight: 600; color: #15803d; }
+        .result-actions { margin-top: 12px; }
+        .btn-review { background: #eff6ff; color: #2563EB; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 20px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .btn-review:hover { background: #dbeafe; }
+
+        .review-modal { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 1000; }
+        .review-box { background: #fff; border-radius: 14px; width: 100%; max-width: 720px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; }
+        .review-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #e2e8f0; }
+        .review-head h2 { font-size: 18px; color: #1e293b; }
+        .review-close { background: none; border: none; font-size: 26px; line-height: 1; color: #64748b; cursor: pointer; padding: 0 4px; }
+        .review-body { padding: 16px 20px 24px; overflow-y: auto; }
+        .review-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+        .review-item.correct { border-color: #bbf7d0; background: #f0fdf4; }
+        .review-item.wrong { border-color: #fecaca; background: #fef2f2; }
+        .review-q { font-weight: 600; color: #1e293b; margin-bottom: 10px; line-height: 1.8; }
+        .review-line { font-size: 14px; color: #475569; margin-bottom: 6px; line-height: 1.9; }
+        .review-line b { color: #1e293b; }
+        .review-score { font-size: 13px; font-weight: 700; color: #2563EB; margin-top: 8px; }
+        .review-empty { text-align: center; color: #64748b; padding: 30px 0; }
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,6 +76,16 @@
             </div>
         </section>
     </main>
+
+    <div id="reviewModal" class="review-modal hidden">
+        <div class="review-box">
+            <div class="review-head">
+                <h2 id="reviewTitle">مراجعة الواجب</h2>
+                <button id="reviewClose" class="review-close" type="button">×</button>
+            </div>
+            <div id="reviewBody" class="review-body"></div>
+        </div>
+    </div>
 
     <div id="toastContainer" class="toast-container"></div>
 
