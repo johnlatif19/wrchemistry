@@ -18,7 +18,7 @@ module.exports = async (req, res, next) => {
                 const database = db();
                 let query = database.collection('users').where('role', '==', 'student');
 
-                const snapshot = await query.orderBy('createdAt', 'desc').limit(parseInt(limit)).get();
+                const snapshot = await query.get();
                 
                 let students = [];
                 snapshot.forEach(doc => {
@@ -35,12 +35,15 @@ module.exports = async (req, res, next) => {
 
                 if (search) {
                     const searchLower = search.toLowerCase();
-                    students = students.filter(s => 
-                        s.fullName.toLowerCase().includes(searchLower) || 
-                        s.studentCode.includes(searchLower) ||
-                        s.email.toLowerCase().includes(searchLower)
+                    students = students.filter(s =>
+                        String(s.fullName || '').toLowerCase().includes(searchLower) ||
+                        String(s.studentCode || '').includes(searchLower) ||
+                        String(s.email || '').toLowerCase().includes(searchLower)
                     );
                 }
+
+                students.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+                students = students.slice(0, parseInt(limit));
 
                 return res.status(200).json({
                     status: 'success',
