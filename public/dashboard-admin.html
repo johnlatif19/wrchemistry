@@ -71,6 +71,11 @@
         }
         .btn-secondary:hover { background: var(--primary); color: #ffffff; }
         .btn-add-q { width: 100%; }
+        .form-note {
+            font-size: 12px; color: var(--text-muted); line-height: 1.6;
+            background: var(--bg-color); border-radius: 6px;
+            padding: 8px 10px; margin-top: 14px;
+        }
     </style>
 </head>
 <body>
@@ -165,7 +170,11 @@
 
                 <button type="button" class="btn-secondary btn-add-q" data-action="add-question">+ إضافة سؤال</button>
 
-                <button type="submit" class="btn-primary" style="width: 100%; margin-top: 18px;">حفظ الواجب</button>
+                <p class="form-note">
+                    تعديل الأسئلة بعد ما طلاب يسلّموا هيأثر على تصحيح إجاباتهم.
+                </p>
+
+                <button type="submit" class="btn-primary" id="asgSubmitBtn" style="width: 100%; margin-top: 12px;">حفظ الواجب</button>
             </form>
         </div>
     </div>
