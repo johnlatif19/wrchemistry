@@ -69,7 +69,9 @@ const config = {
     isProduction: process.env.NODE_ENV === 'production',
     
     firebase: {
-        config: process.env.FIREBASE_CONFIG
+        config: process.env.FIREBASE_CONFIG,
+        // مفتاح الويب العام (مش سر) — بيستخدم في التحقق من كلمة مرور الطالب
+        apiKey: process.env.FIREBASE_API_KEY || null
     },
     
     cloudinary: {
