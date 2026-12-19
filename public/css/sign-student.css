@@ -248,6 +248,7 @@ body {
     text-align: center;
     font-size: 14px;
     color: var(--text-muted);
+    margin-top: 22px;
 }
 
 .auth-footer a {
