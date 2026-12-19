@@ -83,7 +83,7 @@ module.exports = async (req, res, next) => {
                                     text: q.text || '',
                                     imageUrl: q.imageUrl || null,
                                     choices: q.choices || [],
-                                    correctAnswer: q.correctAnswer,
+                                    correctAnswer: q.correctAnswer || null,
                                     marks: Number(q.marks) || 1,
                                     explanation: q.explanation || '',
                                     order: index
