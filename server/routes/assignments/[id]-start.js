@@ -28,16 +28,9 @@ module.exports = async (req, res, next) => {
 
             const now = new Date();
             const assignmentData = assignmentDoc.data();
-            const startDate = new Date(assignmentData.startDate);
-            const endDate = new Date(assignmentData.endDate);
 
-            if (now < startDate) {
-                throw new BadRequestError('لم يبدأ وقت هذا الواجب بعد.');
-            }
-
-            if (now > endDate) {
-                throw new BadRequestError('انتهى وقت هذا الواجب.');
-            }
+            // المواعيد اتشالت من الداشبورد، فمفيش أي قفل على البداية أو النهاية.
+            // الحقلين لسه موجودين في الواجبات القديمة للعرض بس.
 
             const existingSubmission = await database.collection('submissions')
                 .where('assignmentId', '==', assignmentId)
