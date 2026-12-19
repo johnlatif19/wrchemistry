@@ -3,6 +3,9 @@ const { db } = require('../../services/firebase');
 const { BadRequestError, NotFoundError, ConflictError } = require('../../utils/errors');
 
 module.exports = async (req, res, next) => {
+    // متحمّل على /api/assignments مع غيره، فلازم نتأكد إن الطلب لينا
+    if (!req.path.endsWith('-start')) return next();
+
     if (req.method !== 'POST') {
         return res.status(405).json({ message: 'Method Not Allowed' });
     }
