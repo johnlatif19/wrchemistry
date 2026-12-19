@@ -9,7 +9,7 @@ const calculateMCQScore = (studentAnswer, correctAnswer, marks) => {
     };
 };
 
-const processAutoGrading = async (assignmentId, studentId, answers) => {
+const processAutoGrading = async (assignmentId, studentId, answers, timing = {}) => {
     const database = db();
     
     const questionsSnapshot = await database
@@ -23,6 +23,7 @@ const processAutoGrading = async (assignmentId, studentId, answers) => {
 
     let totalScore = 0;
     let maxScore = 0;
+    let autoMaxScore = 0;
     const gradedAnswers = [];
     let hasEssay = false;
 
@@ -33,6 +34,7 @@ const processAutoGrading = async (assignmentId, studentId, answers) => {
         maxScore += question.marks || 0;
 
         if (question.type === 'mcq') {
+            autoMaxScore += question.marks || 0;
             const selectedChoice = studentAnswer ? studentAnswer.selectedChoice : null;
             const gradingResult = calculateMCQScore(
                 selectedChoice,
@@ -74,7 +76,9 @@ const processAutoGrading = async (assignmentId, studentId, answers) => {
         totalScore: hasEssay ? null : totalScore,
         maxScore,
         status: submissionStatus,
-        submittedAt: new Date().toISOString()
+        submittedAt: new Date().toISOString(),
+        startedAt: timing.startedAt || null,
+        durationSeconds: timing.durationSeconds || null
     });
 
     const batch = database.batch();
@@ -93,6 +97,8 @@ const processAutoGrading = async (assignmentId, studentId, answers) => {
     return {
         totalScore: hasEssay ? null : totalScore,
         maxScore,
+        autoScore: totalScore,
+        autoMaxScore,
         status: submissionStatus,
         hasPendingEssays: hasEssay
     };
