@@ -9,18 +9,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const examTitle = document.getElementById('examTitle');
     const studentName = document.getElementById('studentName');
-    const timerEl = document.getElementById('timer');
     const startExamBtn = document.getElementById('startExamBtn');
     const examInstruction = document.getElementById('examInstruction');
     const examContent = document.getElementById('examContent');
     const questionsContainer = document.getElementById('questionsContainer');
     const submitExamBtn = document.getElementById('submitExamBtn');
     const loadingState = document.getElementById('loadingState');
+    const resultState = document.getElementById('resultState');
 
     let questionsData = [];
     let answers = {};
-    let timerInterval;
-    let timeLeft = 0;
     let attemptId = null;
 
     const isMonitoring = true;
@@ -32,22 +30,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const me = await ApiClient.get('/students/me');
             studentName.textContent = me.data.fullName;
 
+            const startRes = await ApiClient.post(`/assignments/${assignmentId}-start?id=${assignmentId}`);
+            attemptId = startRes.data.attemptId;
+            
             const questionsRes = await ApiClient.get(`/assignments/${assignmentId}-questions?id=${assignmentId}`);
-            questionsData = questionsRes.data || [];
-
-            if (questionsData.length === 0) {
-                examTitle.textContent = 'الواجب لا يحتوي على أسئلة';
-                startExamBtn.classList.add('hidden');
-
-                // بنغيّر النص جوه العناصر، مش textContent للـ container،
-                // لأن زرار البدء نفسه جواه وكان بيتمسح
-                const h2 = examInstruction.querySelector('h2');
-                if (h2) h2.textContent = 'الواجب ده لسه من غير أسئلة';
-                const ul = examInstruction.querySelector('ul');
-                if (ul) ul.innerHTML = '<li>كلّم الأستاذ عشان يضيف الأسئلة.</li>';
-                return;
-            }
-
+            questionsData = questionsRes.data;
+            
             examTitle.textContent = 'الامتحان جاهز';
         } catch (error) {
             UI.showToast(error.message, 'error');
@@ -114,35 +102,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    const renderTimer = () => {
-        const minutes = Math.floor(Math.max(0, timeLeft) / 60);
-        const seconds = Math.max(0, timeLeft) % 60;
-        timerEl.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-        if (timeLeft < 300) timerEl.style.color = '#ef4444';
-    };
-
-    const startTimer = () => {
-        renderTimer();
-
-        timerInterval = setInterval(() => {
-            if (timeLeft <= 0) {
-                clearInterval(timerInterval);
-                UI.showToast('انتهى الوقت! جاري تسليم الامتحان تلقائياً.', 'error');
-                submitExam(true);
-                return;
-            }
-            
-            timeLeft--;
-            const minutes = Math.floor(timeLeft / 60);
-            const seconds = timeLeft % 60;
-            timerEl.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-            
-            if (timeLeft < 300) {
-                timerEl.style.color = '#ef4444';
-            }
-        }, 1000);
-    };
-
     const logCheating = async (type) => {
         if (!isMonitoring || !attemptId) return;
         try {
@@ -194,15 +153,40 @@ document.addEventListener('DOMContentLoaded', () => {
         document.removeEventListener('cut', preventCopyPaste);
     };
 
-    const submitExam = async (isAuto = false) => {
-        if (!isAuto) {
+    const showResult = (result) => {
+        examContent.classList.add('hidden');
+        examInstruction.classList.add('hidden');
+        disableMonitoring();
+
+        const title = document.getElementById('resultTitle');
+        const scoreEl = document.getElementById('resultScore');
+        const noteEl = document.getElementById('resultNote');
+
+        title.textContent = 'تم تسليم الامتحان';
+
+        if (result.hasPendingEssays) {
+            scoreEl.textContent = (result.autoScore !== undefined && result.autoScore !== null)
+                ? `درجة الاختياري: ${result.autoScore} من ${result.autoMaxScore}`
+                : '';
+            noteEl.textContent = 'فيه سؤال مقالي، هيتصحح وهنبلغك بالدرجة النهائية.';
+        } else {
+            scoreEl.textContent = `${result.totalScore} من ${result.maxScore}`;
+            noteEl.textContent = Number(result.totalScore) === Number(result.maxScore)
+                ? 'كل الإجابات صح. تمام!'
+                : 'تقدر تراجع إجاباتك مع الأستاذ لو حابب.';
+        }
+
+        resultState.classList.remove('hidden');
+    };
+
+    const submitExam = async (skipConfirm = false) => {
+        if (!skipConfirm) {
             const confirmSubmit = confirm('هل أنت متأكد من تسليم الامتحان؟ لن تتمكن من التعديل بعد ذلك.');
             if (!confirmSubmit) return;
         }
 
         submitExamBtn.disabled = true;
         submitExamBtn.textContent = 'جاري التسليم...';
-        clearInterval(timerInterval);
         disableMonitoring();
 
         const formattedAnswers = questionsData.map(q => ({
@@ -212,14 +196,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }));
 
         try {
-            await ApiClient.post('/submissions', {
+            const res = await ApiClient.post('/submissions', {
                 assignmentId,
                 attemptId,
                 answers: formattedAnswers
             });
             
-            UI.showToast('تم تسليم الامتحان بنجاح.', 'success');
-            setTimeout(() => window.location.href = '/homework', 2000);
+            showResult(res.data || {});
         } catch (error) {
             UI.showToast(error.message, 'error');
             submitExamBtn.disabled = false;
@@ -227,32 +210,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // بدء المحاولة بيحصل هنا مش عند تحميل الصفحة،
-    // عشان مجرد فتح الصفحة أو تحديثها مايستهلكش محاولة من الطالب
-    startExamBtn.addEventListener('click', async () => {
+    startExamBtn.addEventListener('click', () => {
         examInstruction.classList.add('hidden');
         loadingState.classList.remove('hidden');
 
-        try {
-            const startRes = await ApiClient.post(`/assignments/${assignmentId}-start?id=${assignmentId}`);
-
-            attemptId = startRes.data.attemptId;
-            timeLeft = Number(startRes.data.remainingSeconds) || (Number(startRes.data.duration) || 60) * 60;
-
+        setTimeout(() => {
             loadingState.classList.add('hidden');
             examContent.classList.remove('hidden');
             renderQuestions();
-            startTimer();
             enableMonitoring();
-
-        } catch (error) {
-            loadingState.classList.add('hidden');
-            examInstruction.classList.remove('hidden');
-            UI.showToast(error.message, 'error');
-        }
+        }, 1000);
     });
 
-    submitExamBtn.addEventListener('click', () => submitExam(false));
+    submitExamBtn.addEventListener('click', () => submitExam());
 
     fetchExamData();
 });
