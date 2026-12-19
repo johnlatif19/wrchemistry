@@ -20,6 +20,51 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const loadResults = async () => {
+        loadingState.classList.remove('hidden');
+        assignmentsGrid.classList.add('hidden');
+        emptyState.classList.add('hidden');
+        errorState.classList.add('hidden');
+
+        try {
+            const res = await ApiClient.get('/submissions');
+            const results = res.data || [];
+
+            loadingState.classList.add('hidden');
+
+            if (results.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            assignmentsGrid.innerHTML = '';
+            results.forEach(r => {
+                const card = document.createElement('div');
+                card.className = 'assignment-card';
+
+                let value;
+                if (r.totalScore === null || r.totalScore === undefined) {
+                    value = '<span class="result-pending">هيتصحح ويتم الرد</span>';
+                } else {
+                    value = `<span class="result-score">${r.totalScore} من ${r.maxScore}</span>`;
+                }
+
+                card.innerHTML = `
+                    <h3>${r.assignmentTitle || 'واجب'}</h3>
+                    <div class="result-line">${value}</div>
+                `;
+
+                assignmentsGrid.appendChild(card);
+            });
+
+            assignmentsGrid.classList.remove('hidden');
+        } catch (error) {
+            loadingState.classList.add('hidden');
+            errorState.classList.remove('hidden');
+            document.getElementById('errorMessage').textContent = error.message;
+        }
+    };
+
     const loadAssignments = async (tab) => {
         loadingState.classList.remove('hidden');
         assignmentsGrid.classList.add('hidden');
@@ -70,11 +115,18 @@ document.addEventListener('DOMContentLoaded', () => {
             navItems.forEach(nav => nav.classList.remove('active'));
             e.target.classList.add('active');
             currentTab = e.target.dataset.tab;
-            loadAssignments(currentTab);
+            if (currentTab === 'results') {
+                loadResults();
+            } else {
+                loadAssignments(currentTab);
+            }
         });
     });
 
-    retryBtn.addEventListener('click', () => loadAssignments(currentTab));
+    retryBtn.addEventListener('click', () => {
+        if (currentTab === 'results') loadResults();
+        else loadAssignments(currentTab);
+    });
 
     logoutBtn.addEventListener('click', async () => {
         try {
