@@ -23,6 +23,10 @@ document.addEventListener('DOMContentLoaded', () => {
         'cheating': 'الغش'
     };
 
+    let currentStudents = [];
+    let currentEssays = [];
+    let currentIncidents = [];
+
     const checkAuth = async () => {
         try {
             await ApiClient.get('/admin/auth/verify-session');
@@ -69,37 +73,51 @@ document.addEventListener('DOMContentLoaded', () => {
             
             else if (section === 'students') {
                 const data = await ApiClient.get('/admin/students');
+                currentStudents = data.data || [];
+
                 let html = `
-                    <div class="table-container">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>الاسم</th>
-                                    <th>الكود</th>
-                                    <th>الإيميل</th>
-                                    <th>الهاتف</th>
-                                    <th>تاريخ التسجيل</th>
-                                    <th>إجراءات</th>
-                                </tr>
-                            </thead>
-                            <tbody>
+                    <div class="section-toolbar">
+                        <button class="btn-primary btn-toolbar" data-action="add-student">+ إضافة طالب</button>
+                        <span class="toolbar-count">${currentStudents.length} طالب</span>
+                    </div>
                 `;
-                data.data.forEach(student => {
+
+                if (currentStudents.length === 0) {
+                    html += `<div class="empty-state"><p>لا يوجد طلاب بعد.</p></div>`;
+                } else {
                     html += `
-                        <tr>
-                            <td>${student.fullName}</td>
-                            <td>${student.studentCode}</td>
-                            <td>${student.email}</td>
-                            <td>${student.phone}</td>
-                            <td>${new Date(student.createdAt).toLocaleDateString('ar-EG')}</td>
-                            <td>
-                                <button class="btn-sm btn-edit" onclick='openEditStudent(${JSON.stringify(student)})'>تعديل</button>
-                                <button class="btn-sm btn-delete" onclick="deleteStudent('${student.uid}')">حذف</button>
-                            </td>
-                        </tr>
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>الاسم</th>
+                                        <th>الكود</th>
+                                        <th>الإيميل</th>
+                                        <th>الهاتف</th>
+                                        <th>تاريخ التسجيل</th>
+                                        <th>إجراءات</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
                     `;
-                });
-                html += `</tbody></table></div>`;
+                    currentStudents.forEach(student => {
+                        html += `
+                            <tr>
+                                <td>${student.fullName}</td>
+                                <td>${student.studentCode}</td>
+                                <td>${student.email}</td>
+                                <td>${student.phone || '-'}</td>
+                                <td>${new Date(student.createdAt).toLocaleDateString('ar-EG')}</td>
+                                <td>
+                                    <button class="btn-sm btn-edit" data-action="edit-student" data-id="${student.uid}">تعديل</button>
+                                    <button class="btn-sm btn-delete" data-action="delete-student" data-id="${student.uid}">حذف</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    html += `</tbody></table></div>`;
+                }
+
                 sectionContent.innerHTML = html;
             }
 
@@ -145,6 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             else if (section === 'essay-grading') {
                 const data = await ApiClient.get('/grading/pending-essays');
+                currentEssays = data.data || [];
                 let html = `
                     <div class="table-container">
                         <table>
@@ -170,7 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <td>${essay.questionText.substring(0, 30)}...</td>
                                 <td>${essay.maxMarks}</td>
                                 <td>
-                                    <button class="btn-sm btn-grade" onclick='openGradeEssay(${JSON.stringify(essay)})'>تصحيح</button>
+                                    <button class="btn-sm btn-grade" data-action="grade-essay" data-id="${essay.answerId}">تصحيح</button>
                                 </td>
                             </tr>
                         `;
@@ -182,6 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             else if (section === 'cheating') {
                 const data = await ApiClient.get('/cheating/list');
+                currentIncidents = data.data || [];
                 let html = `
                     <div class="table-container">
                         <table>
@@ -210,7 +230,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <td>${new Date(incident.timestamp).toLocaleString('ar-EG')}</td>
                                 <td>${statusText}</td>
                                 <td>
-                                    ${incident.status === 'unresolved' ? `<button class="btn-sm btn-edit" onclick="resolveIncident('${incident.id}')">حل</button>` : ''}
+                                    ${incident.status === 'unresolved' ? `<button class="btn-sm btn-edit" data-action="resolve-incident" data-id="${incident.id}">حل</button>` : ''}
                                 </td>
                             </tr>
                         `;
@@ -231,6 +251,35 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             `;
         }
+    };
+
+    // كل أزرار الجدول بقت data-action بدل onclick —
+    // الـ CSP فيها scriptSrcAttr: 'none' فالـ inline handlers مش بتشتغل أصلاً
+    sectionContent.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+
+        if (action === 'add-student') {
+            openAddStudent();
+        } else if (action === 'edit-student') {
+            const student = currentStudents.find(s => s.uid === id);
+            if (student) window.openEditStudent(student);
+        } else if (action === 'delete-student') {
+            window.deleteStudent(id);
+        } else if (action === 'grade-essay') {
+            const essay = currentEssays.find(x => x.answerId === id);
+            if (essay) window.openGradeEssay(essay);
+        } else if (action === 'resolve-incident') {
+            window.resolveIncident(id);
+        }
+    });
+
+    window.openAddStudent = () => {
+        document.getElementById('addStudentForm').reset();
+        document.getElementById('addStudentModal').classList.add('active');
     };
 
     window.openEditStudent = (student) => {
@@ -282,10 +331,34 @@ document.addEventListener('DOMContentLoaded', () => {
             email: document.getElementById('editEmail').value,
             phone: document.getElementById('editPhone').value
         };
+
+        const newPassword = document.getElementById('editPassword').value;
+        if (newPassword) data.password = newPassword;
         try {
             await ApiClient.put(`/admin/students?id=${id}`, data);
             UI.showToast('تم التحديث بنجاح', 'success');
             document.getElementById('editStudentModal').classList.remove('active');
+            loadSection('students');
+        } catch (error) {
+            UI.showToast(error.message, 'error');
+        }
+    });
+
+    document.getElementById('addStudentForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const data = {
+            fullName: document.getElementById('addFullName').value.trim(),
+            email: document.getElementById('addEmail').value.trim(),
+            password: document.getElementById('addPassword').value,
+            studentCode: document.getElementById('addStudentCode').value.trim(),
+            phone: document.getElementById('addPhone').value.trim()
+        };
+
+        try {
+            await ApiClient.post('/admin/students/create', data);
+            UI.showToast('تم إضافة الطالب بنجاح', 'success');
+            document.getElementById('addStudentModal').classList.remove('active');
             loadSection('students');
         } catch (error) {
             UI.showToast(error.message, 'error');
