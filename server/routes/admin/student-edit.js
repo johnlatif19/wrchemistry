@@ -13,7 +13,7 @@ module.exports = async (req, res, next) => {
 
             const studentId = req.query.id;
             if (!studentId) {
-                return next(new BadRequestError('معرف الطالب مطلوب.'));
+                return next();
             }
 
             try {
