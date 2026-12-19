@@ -29,7 +29,7 @@ const logIncident = async (data) => {
 
 const getIncidents = async (filters = {}) => {
     const database = db();
-    let query = database.collection('cheatingIncidents').orderBy('timestamp', 'desc');
+    let query = database.collection('cheatingIncidents');
 
     if (filters.assignmentId) {
         query = query.where('assignmentId', '==', filters.assignmentId);
@@ -41,13 +41,16 @@ const getIncidents = async (filters = {}) => {
         query = query.where('status', '==', filters.status);
     }
 
-    const snapshot = await query.limit(100).get();
+    const snapshot = await query.limit(200).get();
     const incidents = [];
     snapshot.forEach(doc => {
         incidents.push({ id: doc.id, ...doc.data() });
     });
 
-    return incidents;
+    // الترتيب في الكود بدل orderBy عشان مانحتاجش composite index
+    incidents.sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+
+    return incidents.slice(0, 100);
 };
 
 const resolveIncident = async (incidentId, adminUsername) => {
