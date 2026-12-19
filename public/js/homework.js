@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <h3>${assignment.title}</h3>
                     <p>${assignment.description || 'لا يوجد وصف'}</p>
                     <div class="card-footer">
-                        <span class="deadline">ينتهي: ${new Date(assignment.endDate).toLocaleDateString('ar-EG')}</span>
+                        ${assignment.endDate ? `<span class="deadline">ينتهي: ${new Date(assignment.endDate).toLocaleDateString('ar-EG')}</span>` : ''}
                         <button class="btn-secondary start-btn">ابدأ</button>
                     </div>
                 `;
