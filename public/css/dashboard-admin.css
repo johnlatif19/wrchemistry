@@ -315,3 +315,55 @@ body {
         margin-right: 0;
     }
 }
+
+/* ===== أزرار اللوحة ===== */
+.btn-primary {
+    background: var(--primary);
+    color: #ffffff;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.section-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+
+.btn-toolbar {
+    background: var(--primary);
+    color: #ffffff;
+    border: none;
+    padding: 11px 22px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+    transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.btn-toolbar:hover { background: var(--primary-hover); }
+.btn-toolbar:active { transform: translateY(1px); }
+
+.toolbar-count {
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 600;
+}
