@@ -32,45 +32,57 @@ app.use('/api', (req, res, next) => {
     return csrfProtection(req, res, next);
 });
 
+// Auth — student
 app.use('/api/auth/student-register', require('./routes/auth/student-register'));
 app.use('/api/auth/student-login', require('./routes/auth/student-login'));
 app.use('/api/auth/student-logout', require('./routes/auth/student-logout'));
 app.use('/api/auth/forgot-password', require('./routes/auth/forgot-password'));
 
+// Auth — admin (دول بيتأكدوا من req.path بنفسهم، فنسيب البادئة زي ما هي)
 app.use('/api/admin/auth', require('./routes/auth/admin-login'));
 app.use('/api/admin/auth', require('./routes/auth/admin-logout'));
 app.use('/api/admin/auth', require('./routes/auth/admin-refresh'));
 app.use('/api/admin/auth', require('./routes/auth/verify-session'));
 
+// Students
 app.use('/api/students/me', require('./routes/students/me'));
 app.use('/api/students/list', require('./routes/students/list'));
 app.use('/api/students', require('./routes/students/[id]'));
 
+// Assignments
 app.use('/api/assignments', require('./routes/assignments/index'));
 app.use('/api/assignments/item', require('./routes/assignments/[id]'));
 app.use('/api/assignments/start', require('./routes/assignments/[id]-start'));
 app.use('/api/assignments/questions', require('./routes/assignments/[id]-questions'));
 
+// Submissions
 app.use('/api/submissions', require('./routes/submissions/index'));
 app.use('/api/submissions/item', require('./routes/submissions/[id]'));
 app.use('/api/submissions/answers', require('./routes/submissions/[id]-answers'));
 
+// Grading
 app.use('/api/grading/pending-essays', require('./routes/grading/pending-essays'));
 app.use('/api/grading/essay-submit', require('./routes/grading/essay-submit'));
 app.use('/api/grading/essay-publish', require('./routes/grading/essay-publish'));
 app.use('/api/grading/auto-grade', require('./routes/grading/auto-grade'));
 
+// Cheating
 app.use('/api/cheating/log-incident', require('./routes/cheating/log-incident'));
 app.use('/api/cheating/list', require('./routes/cheating/list'));
-app.use('/api/cheating/item', require('./routes/cheating/[id]'));
+// دا لازم يفضل catch-all تحت /api/cheating لأن الفرونت بينادي /cheating/<id>?id=<id>
+app.use('/api/cheating', require('./routes/cheating/[id]'));
 
+// Uploads
 app.use('/api/uploads/sign-cloudinary', require('./routes/uploads/sign-cloudinary'));
 app.use('/api/uploads/confirm-upload', require('./routes/uploads/confirm-upload'));
 app.use('/api/uploads/attachment', require('./routes/uploads/attachment-[id]'));
 
+// Admin
 app.use('/api/admin/stats', require('./routes/admin/stats'));
 app.use('/api/admin/correct-answers', require('./routes/admin/correct-answers'));
 app.use('/api/admin/incorrect-answers', require('./routes/admin/incorrect-answers'));
+// student-edit لازم ييجي قبل students: الأول بيتعامل مع PUT ?id= والتاني مع GET للقائمة
+app.use('/api/admin/students/create', require('./routes/admin/create-student'));
 app.use('/api/admin/students', require('./routes/admin/student-edit'));
 app.use('/api/admin/students', require('./routes/admin/students'));
 app.use('/api/admin/settings', require('./routes/admin/settings'));
