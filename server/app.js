@@ -49,16 +49,17 @@ app.use('/api/students/me', require('./routes/students/me'));
 app.use('/api/students/list', require('./routes/students/list'));
 app.use('/api/students', require('./routes/students/[id]'));
 
-// Assignments
+// Assignments — الفرونت بينادي /assignments/<id>-start و/<id>-questions،
+// فالأخص لازم ييجي قبل العام، وكل واحد بيتأكد من req.path بنفسه
+app.use('/api/assignments', require('./routes/assignments/[id]-start'));
+app.use('/api/assignments', require('./routes/assignments/[id]-questions'));
+app.use('/api/assignments', require('./routes/assignments/[id]'));
 app.use('/api/assignments', require('./routes/assignments/index'));
-app.use('/api/assignments/item', require('./routes/assignments/[id]'));
-app.use('/api/assignments/start', require('./routes/assignments/[id]-start'));
-app.use('/api/assignments/questions', require('./routes/assignments/[id]-questions'));
 
-// Submissions
+// Submissions — نفس الترتيب
+app.use('/api/submissions', require('./routes/submissions/[id]-answers'));
+app.use('/api/submissions', require('./routes/submissions/[id]'));
 app.use('/api/submissions', require('./routes/submissions/index'));
-app.use('/api/submissions/item', require('./routes/submissions/[id]'));
-app.use('/api/submissions/answers', require('./routes/submissions/[id]-answers'));
 
 // Grading
 app.use('/api/grading/pending-essays', require('./routes/grading/pending-essays'));
