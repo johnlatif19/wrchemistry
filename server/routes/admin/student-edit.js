@@ -27,11 +27,10 @@ module.exports = async (req, res, next) => {
                 }
 
                 if (req.method === 'PUT' || req.method === 'PATCH') {
-                    const { fullName, studentCode, phone, email, password } = req.body;
+                    const { fullName, phone, email, password } = req.body;
                     const updateData = {};
 
                     if (fullName) updateData.fullName = fullName;
-                    if (studentCode) updateData.studentCode = studentCode;
                     if (phone !== undefined && phone !== null) updateData.phone = phone;
                     if (email) updateData.email = email;
 
