@@ -4,6 +4,9 @@ const { db } = require('../../services/firebase');
 const { NotFoundError } = require('../../utils/errors');
 
 module.exports = async (req, res, next) => {
+    // مش طلب لطالب واحد؟ سيبه لأي handler تاني
+    if (!req.query.id) return next();
+
     authenticateAdmin(req, res, (err) => {
         if (err) return next(err);
 
@@ -11,9 +14,6 @@ module.exports = async (req, res, next) => {
             if (authErr) return next(authErr);
 
             const studentId = req.query.id;
-            if (!studentId) {
-                return next();
-            }
 
             try {
                 const database = db();
