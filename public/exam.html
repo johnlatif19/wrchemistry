@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>الامتحان - WR Chemistry</title>
     <link rel="stylesheet" href="/css/exam.css">
+    <style>
+        .result-state {
+            background: var(--card-bg, #fff);
+            border-radius: 12px;
+            padding: 40px 24px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,.06);
+        }
+        .result-state h2 { color: var(--primary, #2563EB); margin-bottom: 16px; font-size: 24px; }
+        .result-score { font-size: 30px; font-weight: 700; margin-bottom: 12px; }
+        .result-note { color: #64748b; font-size: 15px; line-height: 1.8; margin-bottom: 24px; }
+        .result-back { display: inline-block; text-decoration: none; padding: 12px 28px; border-radius: 8px; }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -15,10 +28,6 @@
         <div class="exam-info">
             <h1 id="examTitle">جاري التحميل...</h1>
             <span id="studentName" class="student-name"></span>
-        </div>
-        <div class="timer-container">
-            <span>الوقت المتبقي:</span>
-            <span id="timer" class="timer">00:00</span>
         </div>
     </header>
 
@@ -40,6 +49,13 @@
             </div>
         </div>
         
+        <div id="resultState" class="result-state hidden">
+            <h2 id="resultTitle"></h2>
+            <p id="resultScore" class="result-score"></p>
+            <p id="resultNote" class="result-note"></p>
+            <a href="/homework" class="btn-primary result-back">رجوع للواجبات</a>
+        </div>
+
         <div id="loadingState" class="loading-state hidden">
             <span class="spinner"></span>
             <p>جاري تحميل الأسئلة...</p>
