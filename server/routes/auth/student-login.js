@@ -1,41 +1,7 @@
-const config = require('../../config/environment');
 const { db } = require('../../services/firebase');
+const { signInWithPassword, setStudentCookie } = require('../../services/student-auth');
 const { BadRequestError, UnauthorizedError } = require('../../utils/errors');
-const { AppError } = require('../../utils/errors');
 const { logAction } = require('../../services/audit-log');
-
-const STUDENT_COOKIE = 'student_id_token';
-
-// بيعمل تسجيل دخول حقيقي عند Firebase ويرجّع ID token صالح.
-// قبل كدا الكود كان بيجيب المستخدم بالإيميل ويدّي توكن من غير ما يتحقق
-// من كلمة المرور خالص — يعني أي حد يعرف إيميل طالب كان يدخل مكانه.
-const signInWithPassword = async (email, password) => {
-    const apiKey = config.firebase.apiKey;
-    if (!apiKey) {
-        throw new AppError('إعدادات الدخول غير مكتملة على الخادم (FIREBASE_API_KEY).', 503);
-    }
-
-    const response = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
-        {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password, returnSecureToken: true })
-        }
-    );
-
-    const payload = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-        const code = payload && payload.error && payload.error.message;
-        if (code === 'TOO_MANY_ATTEMPTS_TRY_LATER') {
-            throw new AppError('محاولات كثيرة. حاول تاني بعد شوية.', 429);
-        }
-        throw new UnauthorizedError('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-    }
-
-    return { idToken: payload.idToken, uid: payload.localId };
-};
 
 module.exports = async (req, res, next) => {
     if (req.method !== 'POST') {
@@ -58,13 +24,7 @@ module.exports = async (req, res, next) => {
             throw new UnauthorizedError('هذا الحساب غير مصرح له بالدخول كطالب.');
         }
 
-        res.cookie(STUDENT_COOKIE, idToken, {
-            httpOnly: true,
-            secure: config.isProduction,
-            sameSite: 'lax',
-            maxAge: 55 * 60 * 1000,
-            path: '/'
-        });
+        setStudentCookie(res, idToken);
 
         await logAction('STUDENT_LOGIN', uid, {}, req.ip);
 
