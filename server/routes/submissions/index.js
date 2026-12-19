@@ -19,6 +19,22 @@ module.exports = async (req, res, next) => {
                     submissions.push({ id: doc.id, ...doc.data() });
                 });
 
+                // عنوان الواجب مع كل نتيجة
+                const titles = {};
+                await Promise.all(submissions.map(async (sub) => {
+                    if (!sub.assignmentId) return;
+                    if (titles[sub.assignmentId] !== undefined) return;
+                    try {
+                        const asg = await database.collection('assignments').doc(sub.assignmentId).get();
+                        titles[sub.assignmentId] = asg.exists ? (asg.data().title || 'واجب') : 'واجب محذوف';
+                    } catch (e) {
+                        titles[sub.assignmentId] = 'واجب';
+                    }
+                }));
+                submissions.forEach(sub => {
+                    sub.assignmentTitle = titles[sub.assignmentId] || 'واجب';
+                });
+
                 submissions.sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
 
                 return res.status(200).json({ status: 'success', data: submissions });
