@@ -35,7 +35,9 @@ const processAutoGrading = async (assignmentId, studentId, answers, timing = {})
 
         if (question.type === 'mcq') {
             autoMaxScore += question.marks || 0;
-            const selectedChoice = studentAnswer ? studentAnswer.selectedChoice : null;
+            const selectedChoice = studentAnswer && studentAnswer.selectedChoice !== undefined && studentAnswer.selectedChoice !== null
+                ? studentAnswer.selectedChoice
+                : null;
             const gradingResult = calculateMCQScore(
                 selectedChoice,
                 question.correctAnswer,
@@ -47,7 +49,7 @@ const processAutoGrading = async (assignmentId, studentId, answers, timing = {})
                 questionId: doc.id,
                 type: 'mcq',
                 selectedChoice,
-                correctAnswer: question.correctAnswer,
+                correctAnswer: question.correctAnswer || null,
                 isCorrect: gradingResult.isCorrect,
                 score: gradingResult.score,
                 maxMarks: question.marks,
@@ -58,8 +60,8 @@ const processAutoGrading = async (assignmentId, studentId, answers, timing = {})
             gradedAnswers.push({
                 questionId: doc.id,
                 type: 'essay',
-                textAnswer: studentAnswer ? studentAnswer.textAnswer : '',
-                attachmentUrl: studentAnswer ? studentAnswer.attachmentUrl : null,
+                textAnswer: studentAnswer && studentAnswer.textAnswer ? String(studentAnswer.textAnswer) : '',
+                attachmentUrl: studentAnswer && studentAnswer.attachmentUrl ? studentAnswer.attachmentUrl : null,
                 score: null,
                 maxMarks: question.marks,
                 status: 'pending',
