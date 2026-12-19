@@ -5,12 +5,18 @@ const { UnauthorizedError } = require('../utils/errors');
 
 const authenticateStudent = async (req, res, next) => {
     try {
+        // التوكن بييجي في كوكي HttpOnly بعد تسجيل الدخول، أو في هيدر Bearer
+        let idToken = req.cookies ? req.cookies['student_id_token'] : null;
+
         const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        if (!idToken && authHeader && authHeader.startsWith('Bearer ')) {
+            idToken = authHeader.split(' ')[1];
+        }
+
+        if (!idToken) {
             return next(new UnauthorizedError('يجب تسجيل الدخول أولاً.'));
         }
 
-        const idToken = authHeader.split(' ')[1];
         const decodedToken = await verifyIdToken(idToken);
 
         req.user = {
