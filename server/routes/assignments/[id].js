@@ -4,6 +4,10 @@ const { db } = require('../../services/firebase');
 const { BadRequestError, NotFoundError } = require('../../utils/errors');
 
 module.exports = async (req, res, next) => {
+    // لازم نتأكد إن الطلب لواجب واحد قبل أي authentication،
+    // وإلا /api/assignments (قائمة الطلاب) هيرجع 401 بدل ما يكمل لـ index.js
+    if (!req.query.id) return next();
+
     authenticateAdmin(req, res, (err) => {
         if (err) return next(err);
 
@@ -11,10 +15,6 @@ module.exports = async (req, res, next) => {
             if (authErr) return next(authErr);
 
             const assignmentId = req.query.id;
-            // مش طلب لواجب واحد — سيب index.js ياخده (قائمة أو إنشاء)
-            if (!assignmentId) {
-                return next();
-            }
 
             try {
                 const database = db();
