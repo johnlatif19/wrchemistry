@@ -55,7 +55,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!isEssay && a.isCorrect === false) stateClass = 'wrong';
 
                 html += `<div class="review-item ${stateClass}">`;
-                html += `<div class="review-q">${i + 1}. ${a.questionText || 'سؤال'}</div>`;
+                html += `<div class="review-q">${i + 1}. ${a.questionImageUrl ? 'صورة السؤال' : (a.questionText || 'سؤال')}</div>`;
+                if (a.questionImageUrl) {
+                    html += `<img src="${a.questionImageUrl}" alt="صورة السؤال" class="review-q-image">`;
+                }
 
                 if (isEssay) {
                     html += `<div class="review-line"><b>إجابتك:</b> ${a.textAnswer || '—'}</div>`;
