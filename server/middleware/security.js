@@ -11,7 +11,7 @@ const securityHeaders = helmet({
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
             fontSrc: ["'self'", "https://fonts.gstatic.com"],
             imgSrc: ["'self'", "data:", "https://res.cloudinary.com", "https://firebasestorage.googleapis.com"],
-            connectSrc: ["'self'", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com"],
+            connectSrc: ["'self'", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://api.cloudinary.com"],
             frameSrc: ["'self'", "https://wrchemistry.firebaseapp.com"],
             objectSrc: ["'none'"],
             upgradeInsecureRequests: config.isProduction ? [] : null,
