@@ -42,6 +42,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const LETTERS = ['أ', 'ب', 'ج', 'د'];
+
     const renderQuestions = () => {
         questionsContainer.innerHTML = '';
         questionsData.forEach((q, index) => {
@@ -55,23 +57,38 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             `;
 
-            if (q.source === 'image' && q.imageUrl) {
-                contentHtml += `<img src="${q.imageUrl}" alt="Question Image" class="question-image">`;
+            if (q.imageUrl) {
+                contentHtml += `<img src="${q.imageUrl}" alt="السؤال ${index + 1}" class="question-image" loading="lazy">`;
             } else {
-                contentHtml += `<div class="question-text">${q.text}</div>`;
+                contentHtml += `<div class="question-text">${q.text || ''}</div>`;
             }
 
             if (q.type === 'mcq') {
-                contentHtml += `<div class="choices-container">`;
-                q.choices.forEach((choice, cIndex) => {
-                    contentHtml += `
-                        <label class="choice-label" id="label-${q.id}-${cIndex}">
-                            <input type="radio" name="q_${q.id}" value="${choice}" data-qid="${q.id}">
-                            <span>${choice}</span>
-                        </label>
-                    `;
-                });
-                contentHtml += `</div>`;
+                if (q.options === 'letters') {
+                    // الاختيارات جوّا صورة السؤال، فالطالب بيختار حرف بس
+                    contentHtml += `<div class="letter-options">`;
+                    LETTERS.forEach((letter) => {
+                        contentHtml += `
+                            <label class="option-label letter-option">
+                                <input type="radio" name="q_${q.id}" value="${letter}" data-qid="${q.id}">
+                                <span>${letter}</span>
+                            </label>
+                        `;
+                    });
+                    contentHtml += `</div>`;
+                } else {
+                    // أسئلة قديمة بنص الاختيارات
+                    contentHtml += `<div class="choices-container">`;
+                    (q.choices || []).forEach((choice) => {
+                        contentHtml += `
+                            <label class="option-label choice-label">
+                                <input type="radio" name="q_${q.id}" value="${choice}" data-qid="${q.id}">
+                                <span>${choice}</span>
+                            </label>
+                        `;
+                    });
+                    contentHtml += `</div>`;
+                }
             } else {
                 contentHtml += `
                     <textarea class="essay-input" data-qid="${q.id}" placeholder="اكتب إجابتك هنا..."></textarea>
@@ -88,9 +105,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 answers[qid] = e.target.value;
                 
                 document.querySelectorAll(`input[name="q_${qid}"]`).forEach(input => {
-                    input.closest('.choice-label').classList.remove('selected');
+                    const label = input.closest('.option-label');
+                    if (label) label.classList.remove('selected');
                 });
-                e.target.closest('.choice-label').classList.add('selected');
+                const chosen = e.target.closest('.option-label');
+                if (chosen) chosen.classList.add('selected');
             }
         });
 
