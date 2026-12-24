@@ -84,6 +84,15 @@ const config = {
         username: process.env.ADMIN_USERNAME,
         passwordHash: process.env.ADMIN_PASSWORD_HASH
     },
+
+    // إرسال كود استعادة كلمة المرور. اختيارية عن قصد:
+    // لو مش موجودة، الموقع بيشتغل عادي وصفحة الاستعادة بتقول للطالب يتواصل مع الأستاذ.
+    email: {
+        brevoApiKey: process.env.BREVO_API_KEY || null,
+        resendApiKey: process.env.RESEND_API_KEY || null,
+        from: process.env.EMAIL_FROM || null,
+        fromName: process.env.EMAIL_FROM_NAME || 'MR. Walid Al Roudi'
+    },
     
     jwt: {
         secret: process.env.JWT_SECRET,
@@ -91,6 +100,15 @@ const config = {
         refreshExpiresIn: '7d'
     },
     
+    passwordReset: {
+        codeLength: 6,
+        codeTtlMinutes: 10,
+        ticketTtlMinutes: 15,
+        maxVerifyAttempts: 5,
+        resendCooldownSeconds: 60,
+        maxRequestsPerHour: 5
+    },
+
     security: {
         rateLimitWindowMs: 15 * 60 * 1000,
         rateLimitMax: 100,
