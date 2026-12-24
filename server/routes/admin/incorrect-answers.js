@@ -55,7 +55,10 @@ module.exports = async (req, res, next) => {
                         totalScore: submission ? (submission.totalScore === undefined ? null : submission.totalScore) : null,
                         maxScore: submission ? (submission.maxScore === undefined ? null : submission.maxScore) : null,
                         assignmentTitle: assignmentDoc.exists ? assignmentDoc.data().title : 'غير معروف',
-                        questionText: questionDoc.exists ? questionDoc.data().text : 'غير متاح',
+                        questionText: questionDoc.exists ? (questionDoc.data().text || '') : (ansData.questionText || ''),
+                        questionImageUrl: questionDoc.exists
+                            ? (questionDoc.data().imageUrl || null)
+                            : (ansData.questionImageUrl || null),
                         choices: questionDoc.exists ? questionDoc.data().choices : [],
                         selectedAnswer: ansData.selectedChoice,
                         correctAnswer: ansData.correctAnswer,
