@@ -64,6 +64,32 @@
         .q-choice-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
         .q-choice-row input[type="radio"] { width: auto; margin: 0; flex: 0 0 auto; }
         .q-choice-row input[type="text"] { flex: 1; }
+
+        .q-image-box { border: 1px dashed var(--border); border-radius: 8px; padding: 10px; background: var(--card-bg); }
+        .q-image-input { width: 100%; font-size: 13px; font-family: inherit; }
+        .q-image-status { font-size: 12px; color: var(--text-muted); margin-top: 6px; min-height: 16px; }
+        .q-image-status.ok { color: #15803d; }
+        .q-image-status.fail { color: var(--error); }
+        .q-image-preview { display: block; max-width: 100%; max-height: 260px; margin-top: 8px; border-radius: 6px; border: 1px solid var(--border); }
+
+        .q-letters { display: flex; gap: 8px; flex-wrap: wrap; }
+        .q-letter {
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            min-width: 64px; padding: 8px 12px; border: 1px solid var(--border);
+            border-radius: 8px; background: var(--card-bg); cursor: pointer; font-weight: 700;
+        }
+        .q-letter input { width: auto; margin: 0; }
+        .q-letter span { font-size: 16px; }
+
+        .q-legacy-text {
+            background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px;
+            padding: 8px 10px; font-size: 13px; line-height: 1.7; color: var(--text-main);
+            max-height: 110px; overflow-y: auto;
+        }
+        .q-legacy-note { font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.6; }
+
+        .q-thumb { display: block; width: 90px; height: auto; border-radius: 6px; border: 1px solid var(--border); }
+        .hidden { display: none !important; }
         .btn-secondary {
             background: var(--card-bg); color: var(--primary);
             border: 1px solid var(--primary); padding: 10px 18px; border-radius: 8px;
@@ -86,6 +112,7 @@
         .sa-item.sa-correct { border-color: #bbf7d0; background: #f0fdf4; }
         .sa-item.sa-wrong { border-color: #fecaca; background: #fef2f2; }
         .sa-q { font-weight: 700; color: #1e293b; margin-bottom: 8px; line-height: 1.8; }
+        .sa-q-image { display: block; max-width: 100%; max-height: 340px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 10px; }
         .sa-line { font-size: 14px; color: #475569; line-height: 1.9; }
         .sa-line b { color: #1e293b; }
         .sa-score { font-size: 13px; font-weight: 700; color: #2563EB; margin-top: 6px; }
@@ -254,6 +281,10 @@
             </div>
             <form id="gradeEssayForm">
                 <input type="hidden" id="gradeAnswerId">
+                <div class="form-group">
+                    <label>صورة السؤال:</label>
+                    <img id="essayQuestionImage" class="sa-q-image hidden" alt="صورة السؤال">
+                </div>
                 <div class="form-group">
                     <label>إجابة الطالب:</label>
                     <div id="essayTextPreview" style="background: var(--bg-color); padding: 10px; border-radius: 6px; margin-bottom: 10px; white-space: pre-wrap;"></div>
