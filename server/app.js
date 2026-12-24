@@ -99,6 +99,7 @@ app.get('/api/health', (req, res) => {
 });
 
 app.get('/login-student', (req, res) => res.sendFile(path.join(process.cwd(), 'public', 'login-student.html')));
+app.get('/forgot-password', (req, res) => res.sendFile(path.join(process.cwd(), 'public', 'forgot-password.html')));
 app.get('/login-admin', (req, res) => res.sendFile(path.join(process.cwd(), 'public', 'login-admin.html')));
 app.get('/sign-student', (req, res) => res.sendFile(path.join(process.cwd(), 'public', 'sign-student.html')));
 app.get('/dashboard-admin', (req, res) => res.sendFile(path.join(process.cwd(), 'public', 'dashboard-admin.html')));
