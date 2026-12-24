@@ -1,11 +1,40 @@
 const { db } = require('./firebase');
 const { BadRequestError } = require('../utils/errors');
+const { normalizeLetter } = require('../utils/answers');
+
+// تصحيح الاختياري: الطالب بيختار حرف (أ / ب / ج / د) والمستر معلّم الحرف الصح.
+// الأسئلة القديمة اللي بالنص لسه بتتصحح بنفس الطريقة القديمة.
+const gradeMcqAnswer = (question, selectedChoice) => {
+    const correctLetter = normalizeLetter(question.correctLetter);
+
+    if (correctLetter) {
+        const picked = normalizeLetter(selectedChoice);
+        return {
+            isCorrect: picked !== null && picked === correctLetter,
+            correctAnswer: correctLetter,
+            mode: 'letter'
+        };
+    }
+
+    const correct = question.correctAnswer === null || question.correctAnswer === undefined
+        ? ''
+        : String(question.correctAnswer).trim();
+    const picked = selectedChoice === null || selectedChoice === undefined
+        ? ''
+        : String(selectedChoice).trim();
+
+    return {
+        isCorrect: correct !== '' && picked === correct,
+        correctAnswer: correct || null,
+        mode: 'text'
+    };
+};
 
 const calculateMCQScore = (studentAnswer, correctAnswer, marks) => {
-    const isCorrect = studentAnswer === correctAnswer;
+    const result = gradeMcqAnswer({ correctAnswer }, studentAnswer);
     return {
-        score: isCorrect ? marks : 0,
-        isCorrect
+        score: result.isCorrect ? marks : 0,
+        isCorrect: result.isCorrect
     };
 };
 
@@ -38,21 +67,22 @@ const processAutoGrading = async (assignmentId, studentId, answers, timing = {})
             const selectedChoice = studentAnswer && studentAnswer.selectedChoice !== undefined && studentAnswer.selectedChoice !== null
                 ? studentAnswer.selectedChoice
                 : null;
-            const gradingResult = calculateMCQScore(
-                selectedChoice,
-                question.correctAnswer,
-                question.marks
-            );
+            const gradingResult = gradeMcqAnswer(question, selectedChoice);
 
-            totalScore += gradingResult.score;
+            totalScore += gradingResult.isCorrect ? (question.marks || 0) : 0;
             gradedAnswers.push({
                 questionId: doc.id,
                 type: 'mcq',
                 selectedChoice,
-                correctAnswer: question.correctAnswer || null,
+                correctAnswer: gradingResult.correctAnswer,
+                answerMode: gradingResult.mode,
                 isCorrect: gradingResult.isCorrect,
-                score: gradingResult.score,
+                score: gradingResult.isCorrect ? (question.marks || 0) : 0,
                 maxMarks: question.marks,
+                questionType: 'mcq',
+                questionImageUrl: question.imageUrl || null,
+                questionText: question.text || '',
+                questionOrder: question.order ?? 0,
                 gradedAt: new Date().toISOString()
             });
         } else if (question.type === 'essay') {
@@ -64,6 +94,10 @@ const processAutoGrading = async (assignmentId, studentId, answers, timing = {})
                 attachmentUrl: studentAnswer && studentAnswer.attachmentUrl ? studentAnswer.attachmentUrl : null,
                 score: null,
                 maxMarks: question.marks,
+                questionType: 'essay',
+                questionImageUrl: question.imageUrl || null,
+                questionText: question.text || '',
+                questionOrder: question.order ?? 0,
                 status: 'pending',
                 gradedAt: null
             });
@@ -231,6 +265,7 @@ const ungradeEssay = async (answerId) => {
 
 module.exports = {
     calculateMCQScore,
+    gradeMcqAnswer,
     processAutoGrading,
     gradeEssay,
     ungradeEssay
