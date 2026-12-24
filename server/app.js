@@ -75,6 +75,7 @@ app.use('/api/cheating/list', require('./routes/cheating/list'));
 app.use('/api/cheating', require('./routes/cheating/[id]'));
 
 // Uploads
+app.use('/api/uploads/sign-question', require('./routes/uploads/sign-question'));
 app.use('/api/uploads/sign-cloudinary', require('./routes/uploads/sign-cloudinary'));
 app.use('/api/uploads/confirm-upload', require('./routes/uploads/confirm-upload'));
 app.use('/api/uploads/attachment', require('./routes/uploads/attachment-[id]'));
