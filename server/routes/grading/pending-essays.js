@@ -38,7 +38,10 @@ module.exports = async (req, res, next) => {
                         studentId: answerData.studentId,
                         assignmentName: assignmentDoc.exists ? assignmentDoc.data().title : 'غير معروف',
                         assignmentId: answerData.assignmentId,
-                        questionText: questionDoc.exists ? questionDoc.data().text : 'غير متاح',
+                        questionText: questionDoc.exists ? (questionDoc.data().text || '') : '',
+                        questionImageUrl: questionDoc.exists
+                            ? (questionDoc.data().imageUrl || null)
+                            : (answerData.questionImageUrl || null),
                         textAnswer: answerData.textAnswer || '',
                         attachmentUrl: answerData.attachmentUrl || null,
                         score: answerData.score === undefined ? null : answerData.score,
