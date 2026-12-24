@@ -2,6 +2,8 @@ const { authenticateAdmin } = require('../../middleware/authentication');
 const { isAdmin } = require('../../middleware/authorization');
 const { db } = require('../../services/firebase');
 const { BadRequestError, NotFoundError } = require('../../utils/errors');
+const { buildQuestionDocs } = require('../../services/question-payload');
+const { deleteImage } = require('../../services/cloudinary');
 
 module.exports = async (req, res, next) => {
     // لازم نتأكد إن الطلب لواجب واحد قبل أي authentication،
@@ -63,34 +65,37 @@ module.exports = async (req, res, next) => {
                     }
 
                     if (newQuestions) {
+                        // كل سؤال لازم يكون صورة + حرف الإجابة الصحيحة (أو مقالي)
+                        const questionDocs = buildQuestionDocs(newQuestions, assignmentId);
+
                         // بنستبدل الأسئلة القديمة بالجديدة بالكامل
                         const oldQuestions = await database.collection('questions')
                             .where('assignmentId', '==', assignmentId)
                             .get();
 
+                        const oldPublicIds = [];
+                        oldQuestions.forEach(doc => {
+                            const publicId = doc.data().imagePublicId;
+                            if (publicId) oldPublicIds.push(publicId);
+                        });
+
                         const deleteBatch = database.batch();
                         oldQuestions.forEach(doc => deleteBatch.delete(doc.ref));
                         await deleteBatch.commit();
 
-                        if (newQuestions.length > 0) {
+                        if (questionDocs.length > 0) {
                             const addBatch = database.batch();
-                            newQuestions.forEach((q, index) => {
+                            questionDocs.forEach((questionDoc) => {
                                 const questionRef = database.collection('questions').doc();
-                                addBatch.set(questionRef, {
-                                    assignmentId,
-                                    type: q.type,
-                                    source: q.source || 'manual',
-                                    text: q.text || '',
-                                    imageUrl: q.imageUrl || null,
-                                    choices: q.choices || [],
-                                    correctAnswer: q.correctAnswer || null,
-                                    marks: Number(q.marks) || 1,
-                                    explanation: q.explanation || '',
-                                    order: index
-                                });
+                                addBatch.set(questionRef, questionDoc);
                             });
                             await addBatch.commit();
                         }
+
+                        // صور الأسئلة اللي اتشالت بتتمسح من Cloudinary (لو قدرت)
+                        const keptIds = new Set(questionDocs.map(q => q.imagePublicId).filter(Boolean));
+                        const removedIds = oldPublicIds.filter(id => !keptIds.has(id));
+                        await Promise.all(removedIds.map(id => deleteImage(id)));
                     }
 
                     return res.status(200).json({
