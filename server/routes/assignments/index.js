@@ -4,6 +4,7 @@ const { isAdmin } = require('../../middleware/authorization');
 const { db } = require('../../services/firebase');
 const { BadRequestError } = require('../../utils/errors');
 const { logAction } = require('../../services/audit-log');
+const { buildQuestionDocs } = require('../../services/question-payload');
 
 module.exports = async (req, res, next) => {
     if (req.method === 'GET') {
@@ -79,9 +80,11 @@ module.exports = async (req, res, next) => {
                         throw new BadRequestError('بيانات الواجب غير مكتملة.');
                     }
 
+                    // كل سؤال لازم يكون صورة + حرف الإجابة الصحيحة (أو مقالي)
                     const database = db();
                     const assignmentRef = database.collection('assignments').doc();
                     const assignmentId = assignmentRef.id;
+                    const questionDocs = buildQuestionDocs(questions, assignmentId);
 
                     const assignmentData = {
                         title,
@@ -100,20 +103,9 @@ module.exports = async (req, res, next) => {
                     await assignmentRef.set(assignmentData);
 
                     const batch = database.batch();
-                    questions.forEach((q, index) => {
+                    questionDocs.forEach((questionDoc) => {
                         const questionRef = database.collection('questions').doc();
-                        batch.set(questionRef, {
-                            assignmentId,
-                            type: q.type,
-                            source: q.source || 'manual',
-                            text: q.text || '',
-                            imageUrl: q.imageUrl || null,
-                            choices: q.choices || [],
-                            correctAnswer: q.correctAnswer || null,
-                            marks: Number(q.marks) || 1,
-                            explanation: q.explanation || '',
-                            order: index
-                        });
+                        batch.set(questionRef, questionDoc);
                     });
 
                     await batch.commit();
