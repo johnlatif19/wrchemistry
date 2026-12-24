@@ -381,65 +381,105 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const questionsContainer = () => document.getElementById('questionsContainer');
 
-    // صور الأسئلة بتتصغّر في المتصفح قبل الرفع عشان تطلع خفيفة وسريعة على الموبايل
-    const downscaleImage = (file) => new Promise((resolve) => {
-        const objectUrl = URL.createObjectURL(file);
-        const image = new Image();
+    // صور الأسئلة بتتصغّر في المتصفح قبل الرفع عشان تطلع خفيفة وسريعة على الموبايل،
+    // وبعد كده بتروح لسيرفرنا (نفس الدومين) وهو اللي يرفعها على Cloudinary.
+    // كده المتصفح مش بيكلم api.cloudinary.com خالص.
+    const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // أقل من حد Vercel (4.5 ميجابايت) بمسافة
+    const MAX_IMAGE_EDGE = 1600;
 
-        const finish = (result) => {
-            URL.revokeObjectURL(objectUrl);
-            resolve(result);
+    const canvasToBlob = (canvas, quality) => new Promise((resolve) => {
+        canvas.toBlob((blob) => resolve(blob), 'image/jpeg', quality);
+    });
+
+    // الـ CSP على الموقع مش سامحة بـ blob: في img-src، فبنقرأ الصورة كـ data: URL
+    // (مسموح أصلاً في الـ CSP) وبعدها نرسمها على canvas.
+    const decodeImage = (file) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error('مش قادر أقرأ الصورة دي. جرب صورة تانية من الكاميرا أو المعرض.'));
+            image.src = reader.result;
         };
+        reader.onerror = () => reject(new Error('مش قادر أقرأ الملف ده. جرب تختار الصورة تاني.'));
 
-        image.onload = () => {
-            const maxWidth = 1400;
-            if (image.width <= maxWidth && file.size <= 700 * 1024) {
-                finish(file);
-                return;
-            }
+        reader.readAsDataURL(file);
+    });
 
-            const scale = Math.min(1, maxWidth / image.width);
+    const downscaleImage = async (file) => {
+        if (!file.type || !file.type.startsWith('image/')) {
+            throw new Error('الملف المختار مش صورة. اختار صورة بصيغة JPG أو PNG.');
+        }
+
+        const image = await decodeImage(file);
+        const longestEdge = Math.max(image.width, image.height);
+        const alreadySmall = file.type === 'image/jpeg'
+            && longestEdge <= MAX_IMAGE_EDGE
+            && file.size <= MAX_UPLOAD_BYTES;
+
+        if (alreadySmall) return file;
+
+        let scale = Math.min(1, MAX_IMAGE_EDGE / longestEdge);
+        let quality = 0.82;
+
+        for (let attempt = 0; attempt < 4; attempt += 1) {
             const canvas = document.createElement('canvas');
-            canvas.width = Math.round(image.width * scale);
-            canvas.height = Math.round(image.height * scale);
+            canvas.width = Math.max(1, Math.round(image.width * scale));
+            canvas.height = Math.max(1, Math.round(image.height * scale));
             canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
 
-            canvas.toBlob((blob) => {
-                if (!blob) return finish(file);
-                finish(new File([blob], 'question.jpg', { type: 'image/jpeg' }));
-            }, 'image/jpeg', 0.85);
-        };
+            const blob = await canvasToBlob(canvas, quality);
+            if (blob && blob.size <= MAX_UPLOAD_BYTES) {
+                return new File([blob], 'question.jpg', { type: 'image/jpeg' });
+            }
 
-        image.onerror = () => finish(file);
-        image.src = objectUrl;
-    });
+            scale *= 0.75;
+            quality = Math.max(0.55, quality - 0.08);
+        }
+
+        throw new Error('الصورة كبيرة جدًا على الرفع. صوّرها بجودة أقل أو قصّها وجرب تاني.');
+    };
 
     const uploadQuestionImage = async (file) => {
         const prepared = await downscaleImage(file);
 
-        const signRes = await ApiClient.post('/uploads/sign-question', {
-            fileType: prepared.type || 'image/jpeg',
-            fileSize: prepared.size
-        });
-
         const formData = new FormData();
-        formData.append('file', prepared);
-        formData.append('api_key', signRes.data.apiKey);
-        formData.append('timestamp', String(signRes.data.timestamp));
-        formData.append('signature', signRes.data.signature);
-        formData.append('folder', signRes.data.folder);
+        formData.append('file', prepared, prepared.name || 'question.jpg');
 
-        const response = await fetch(`https://api.cloudinary.com/v1_1/${signRes.data.cloudName}/image/upload`, {
-            method: 'POST',
-            body: formData
-        });
+        const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+        const adminToken = sessionStorage.getItem('admin_token');
+        if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
 
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.secure_url) {
-            throw new Error((result.error && result.error.message) || 'فشل رفع صورة السؤال. جرب تاني.');
+        let response;
+        try {
+            // نفس الدومين: مفيش CORS ولا CSP تقف في الطريق
+            response = await fetch('/api/uploads/question-image', {
+                method: 'POST',
+                headers,
+                credentials: 'include',
+                body: formData
+            });
+        } catch (networkError) {
+            throw new Error('تعذر الاتصال بالخادم أثناء رفع الصورة. اتأكد من الإنترنت وجرب تاني.');
         }
 
-        return { url: result.secure_url, publicId: result.public_id || null };
+        const result = await response.json().catch(() => ({}));
+
+        if (response.status === 401) {
+            sessionStorage.removeItem('admin_token');
+            throw new Error('انتهت الجلسة. سجّل الدخول من جديد وارفع الصورة.');
+        }
+
+        if (response.status === 413) {
+            throw new Error('الصورة كبيرة على الرفع. صوّرها بجودة أقل وجرب تاني.');
+        }
+
+        if (!response.ok || !result.data || !result.data.url) {
+            throw new Error(result.message || 'فشل رفع صورة السؤال. جرب تاني.');
+        }
+
+        return { url: result.data.url, publicId: result.data.publicId || null };
     };
 
     const addQuestionBlock = (prefill = null) => {
