@@ -175,9 +175,11 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <td>${item.studentName}${item.studentCode ? ` (${item.studentCode})` : ''}</td>
                                 <td dir="ltr" style="text-align:center;">${item.studentPhone || '—'}</td>
                                 <td>${item.assignmentTitle}</td>
-                                <td>${item.questionText}</td>
-                                <td>${item.selectedAnswer}</td>
-                                <td>${item.correctAnswer}</td>
+                                <td>${item.questionImageUrl
+                                    ? `<img src="${item.questionImageUrl}" alt="صورة السؤال" class="q-thumb">`
+                                    : (item.questionText || '—')}</td>
+                                <td>${item.selectedAnswer || '—'}</td>
+                                <td>${item.correctAnswer || '—'}</td>
                                 ${isCorrect ? '' : `<td>${item.marksLost}</td>`}
                                 <td>${scoreText}</td>
                                 <td><button class="btn-sm btn-edit" data-action="view-answers" data-student="${item.studentId}" data-assignment="${item.assignmentId}">عرض</button></td>
@@ -222,7 +224,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <td>${essay.studentName}${essay.studentCode ? ` (${essay.studentCode})` : ''}</td>
                                 <td dir="ltr" style="text-align:center;">${essay.studentPhone || '—'}</td>
                                 <td>${essay.assignmentName}</td>
-                                <td>${(essay.questionText || '').substring(0, 30)}...</td>
+                                <td>${essay.questionImageUrl
+                                    ? `<img src="${essay.questionImageUrl}" alt="صورة السؤال" class="q-thumb">`
+                                    : `${(essay.questionText || '').substring(0, 30)}...`}</td>
                                 <td>${shortText}</td>
                                 <td>${graded ? `${essay.score} من ${essay.maxMarks}` : `من ${essay.maxMarks}`}</td>
                                 <td>${graded ? 'تم التصحيح' : 'معلق'}</td>
@@ -377,6 +381,67 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const questionsContainer = () => document.getElementById('questionsContainer');
 
+    // صور الأسئلة بتتصغّر في المتصفح قبل الرفع عشان تطلع خفيفة وسريعة على الموبايل
+    const downscaleImage = (file) => new Promise((resolve) => {
+        const objectUrl = URL.createObjectURL(file);
+        const image = new Image();
+
+        const finish = (result) => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(result);
+        };
+
+        image.onload = () => {
+            const maxWidth = 1400;
+            if (image.width <= maxWidth && file.size <= 700 * 1024) {
+                finish(file);
+                return;
+            }
+
+            const scale = Math.min(1, maxWidth / image.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(image.width * scale);
+            canvas.height = Math.round(image.height * scale);
+            canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+
+            canvas.toBlob((blob) => {
+                if (!blob) return finish(file);
+                finish(new File([blob], 'question.jpg', { type: 'image/jpeg' }));
+            }, 'image/jpeg', 0.85);
+        };
+
+        image.onerror = () => finish(file);
+        image.src = objectUrl;
+    });
+
+    const uploadQuestionImage = async (file) => {
+        const prepared = await downscaleImage(file);
+
+        const signRes = await ApiClient.post('/uploads/sign-question', {
+            fileType: prepared.type || 'image/jpeg',
+            fileSize: prepared.size
+        });
+
+        const formData = new FormData();
+        formData.append('file', prepared);
+        formData.append('api_key', signRes.data.apiKey);
+        formData.append('timestamp', String(signRes.data.timestamp));
+        formData.append('signature', signRes.data.signature);
+        formData.append('folder', signRes.data.folder);
+
+        const response = await fetch(`https://api.cloudinary.com/v1_1/${signRes.data.cloudName}/image/upload`, {
+            method: 'POST',
+            body: formData
+        });
+
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.secure_url) {
+            throw new Error((result.error && result.error.message) || 'فشل رفع صورة السؤال. جرب تاني.');
+        }
+
+        return { url: result.secure_url, publicId: result.public_id || null };
+    };
+
     const addQuestionBlock = (prefill = null) => {
         questionCount += 1;
         const n = questionCount;
@@ -404,43 +469,111 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
 
             <div class="form-group">
-                <label>نص السؤال</label>
-                <textarea class="q-text" rows="2" placeholder="اكتب السؤال هنا..."></textarea>
+                <label>صورة السؤال <span class="label-hint">(صورة السؤال من الكتاب — الاختيارات جوّا الصورة)</span></label>
+                <div class="q-image-box">
+                    <input type="file" class="q-image-input" accept="image/*">
+                    <div class="q-image-status"></div>
+                    <img class="q-image-preview hidden" alt="صورة السؤال">
+                    <input type="hidden" class="q-image-url">
+                </div>
+            </div>
+
+            <div class="q-legacy hidden">
+                <label class="q-choices-label">سؤال قديم بالنص</label>
+                <div class="q-legacy-text"></div>
+                <p class="q-legacy-note">لو رفعت صورة للسؤال ده، الصورة هي اللي هتتحفظ والنص القديم هيتشال.</p>
             </div>
 
             <div class="q-mcq">
-                <label class="q-choices-label">الاختيارات — علّم على الصح</label>
-                ${[0, 1, 2, 3].map(i => `
-                    <div class="q-choice-row">
-                        <input type="radio" name="correct_${n}" value="${i}" class="q-correct">
-                        <input type="text" class="q-choice" placeholder="الاختيار ${i + 1}">
-                    </div>
-                `).join('')}
+                <label class="q-choices-label">الإجابة الصحيحة — علّم الحرف</label>
+                <div class="q-letters">
+                    ${['أ', 'ب', 'ج', 'د'].map(letter => `
+                        <label class="q-letter">
+                            <input type="radio" name="correct_${n}" value="${letter}" class="q-correct">
+                            <span>${letter}</span>
+                        </label>
+                    `).join('')}
+                </div>
             </div>
         `;
 
         questionsContainer().appendChild(block);
 
+        const typeSelect = block.querySelector('.q-type');
+        const marksInput = block.querySelector('.q-marks');
+        const mcqBox = block.querySelector('.q-mcq');
+        const imageInput = block.querySelector('.q-image-input');
+        const imageUrlInput = block.querySelector('.q-image-url');
+        const imagePreview = block.querySelector('.q-image-preview');
+        const imageStatus = block.querySelector('.q-image-status');
+
+        const syncType = () => {
+            mcqBox.style.display = typeSelect.value === 'mcq' ? '' : 'none';
+        };
+
+        const setImage = (url) => {
+            imageUrlInput.value = url || '';
+            if (url) {
+                imagePreview.src = url;
+                imagePreview.classList.remove('hidden');
+            } else {
+                imagePreview.removeAttribute('src');
+                imagePreview.classList.add('hidden');
+            }
+        };
+
+        typeSelect.addEventListener('change', syncType);
+
+        imageInput.addEventListener('change', async () => {
+            const file = imageInput.files && imageInput.files[0];
+            if (!file) return;
+
+            block.dataset.uploading = '1';
+            imageStatus.className = 'q-image-status';
+            imageStatus.textContent = 'جاري رفع الصورة...';
+
+            try {
+                const uploaded = await uploadQuestionImage(file);
+                setImage(uploaded.url);
+                if (uploaded.publicId) block.dataset.imagePublicId = uploaded.publicId;
+                imageStatus.textContent = 'تم رفع الصورة.';
+                imageStatus.classList.add('ok');
+            } catch (error) {
+                imageStatus.textContent = error.message;
+                imageStatus.classList.add('fail');
+            } finally {
+                delete block.dataset.uploading;
+            }
+        });
+
         if (prefill) {
-            const typeSel = block.querySelector('.q-type');
-            typeSel.value = prefill.type === 'essay' ? 'essay' : 'mcq';
-            if (typeSel.value === 'essay') block.querySelector('.q-mcq').style.display = 'none';
+            typeSelect.value = prefill.type === 'essay' ? 'essay' : 'mcq';
+            marksInput.value = prefill.marks || 1;
 
-            block.querySelector('.q-text').value = prefill.text || '';
-            block.querySelector('.q-marks').value = prefill.marks || 1;
+            if (prefill.imageUrl) {
+                setImage(prefill.imageUrl);
+                if (prefill.imagePublicId) block.dataset.imagePublicId = prefill.imagePublicId;
+            } else if (prefill.text) {
+                // سؤال قديم بالنص: بنعرضه ونحتفظ بيه زي ما هو لحد ما ترفعله صورة
+                block._legacy = {
+                    type: prefill.type === 'essay' ? 'essay' : 'mcq',
+                    text: prefill.text || '',
+                    choices: Array.isArray(prefill.choices) ? prefill.choices : [],
+                    correctAnswer: prefill.correctAnswer || null,
+                    marks: Number(prefill.marks) || 1,
+                    explanation: prefill.explanation || ''
+                };
+                block.querySelector('.q-legacy').classList.remove('hidden');
+                block.querySelector('.q-legacy-text').textContent = prefill.text;
+            }
 
-            const choiceInputs = [...block.querySelectorAll('.q-choice')];
-            const correctIndex = (prefill.choices || []).indexOf(prefill.correctAnswer);
-
-            (prefill.choices || []).slice(0, 4).forEach((choice, i) => {
-                choiceInputs[i].value = choice;
-            });
-
-            if (correctIndex >= 0 && correctIndex < 4) {
-                block.querySelectorAll('.q-correct')[correctIndex].checked = true;
+            if (prefill.correctLetter) {
+                const radio = block.querySelector(`.q-correct[value="${prefill.correctLetter}"]`);
+                if (radio) radio.checked = true;
             }
         }
 
+        syncType();
         return block;
     };
 
@@ -504,38 +637,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
         for (let i = 0; i < blocks.length; i++) {
             const b = blocks[i];
-            const type = b.querySelector('.q-type').value;
-            const text = b.querySelector('.q-text').value.trim();
-            const marks = Number(b.querySelector('.q-marks').value) || 1;
+            const label = `السؤال رقم ${i + 1}`;
 
-            if (!text) {
-                UI.showToast(`السؤال رقم ${i + 1} من غير نص`, 'error');
+            if (b.dataset.uploading) {
+                UI.showToast(`صورة ${label} لسه بترفع، استنى ثانية وحاول تاني`, 'error');
+                return null;
+            }
+
+            const type = b.querySelector('.q-type').value === 'essay' ? 'essay' : 'mcq';
+            const marks = Number(b.querySelector('.q-marks').value) || 1;
+            const imageUrl = b.querySelector('.q-image-url').value.trim();
+            const imagePublicId = b.dataset.imagePublicId || null;
+
+            if (!imageUrl) {
+                // سؤال قديم بالنص ومالوش صورة: بنبعته زي ما هو من غير تغيير
+                if (b._legacy) {
+                    questions.push({ ...b._legacy, marks });
+                    continue;
+                }
+                UI.showToast(`ارفع صورة ${label}`, 'error');
                 return null;
             }
 
             if (type === 'mcq') {
-                const inputs = [...b.querySelectorAll('.q-choice')];
-                const choices = inputs.map(el => el.value.trim()).filter(Boolean);
                 const radio = b.querySelector('.q-correct:checked');
-
-                if (choices.length < 2) {
-                    UI.showToast(`السؤال رقم ${i + 1} محتاج اختيارين على الأقل`, 'error');
-                    return null;
-                }
                 if (!radio) {
-                    UI.showToast(`علّم على الإجابة الصحيحة في السؤال رقم ${i + 1}`, 'error');
+                    UI.showToast(`علّم الإجابة الصحيحة (أ / ب / ج / د) في ${label}`, 'error');
                     return null;
                 }
-
-                const chosen = inputs[Number(radio.value)].value.trim();
-                if (!chosen) {
-                    UI.showToast(`الإجابة الصحيحة في السؤال رقم ${i + 1} فاضية`, 'error');
-                    return null;
-                }
-
-                questions.push({ type: 'mcq', text, choices, correctAnswer: chosen, marks });
+                questions.push({ type: 'mcq', imageUrl, imagePublicId, correctLetter: radio.value, marks });
             } else {
-                questions.push({ type: 'essay', text, marks });
+                questions.push({ type: 'essay', imageUrl, imagePublicId, marks });
             }
         }
 
@@ -603,7 +735,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const graded = a.score !== null && a.score !== undefined;
 
             html += `<div class="sa-item ${stateClass}">`;
-            html += `<div class="sa-q">${i + 1}. ${escapeHtml(a.questionText)}</div>`;
+            html += `<div class="sa-q">${i + 1}. ${a.questionImageUrl ? 'صورة السؤال' : escapeHtml(a.questionText || '')}</div>`;
+            if (a.questionImageUrl) {
+                html += `<img src="${a.questionImageUrl}" alt="صورة السؤال" class="sa-q-image">`;
+            }
 
             if (isEssay) {
                 html += `<div class="sa-line"><b>إجابته:</b> ${escapeHtml(a.textAnswer || '—')}</div>`;
@@ -664,6 +799,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.openGradeEssay = (essay) => {
         document.getElementById('gradeAnswerId').value = essay.answerId;
+
+        const questionImage = document.getElementById('essayQuestionImage');
+        if (essay.questionImageUrl) {
+            questionImage.src = essay.questionImageUrl;
+            questionImage.classList.remove('hidden');
+        } else {
+            questionImage.removeAttribute('src');
+            questionImage.classList.add('hidden');
+        }
+
         document.getElementById('essayTextPreview').textContent = essay.textAnswer || 'لا يوجد نص.';
         document.getElementById('maxMarksDisplay').textContent = essay.maxMarks;
         document.getElementById('essayScore').max = essay.maxMarks;
@@ -782,6 +927,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const mcq = block.querySelector('.q-mcq');
         if (mcq) mcq.style.display = e.target.value === 'mcq' ? '' : 'none';
     });
+
 
     navItems.forEach(item => {
         item.addEventListener('click', (e) => {
