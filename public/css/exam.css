@@ -101,7 +101,47 @@ body { background-color: var(--bg-color); color: var(--text-main); min-height: 1
 }
 
 .question-text { font-size: 18px; margin-bottom: 20px; line-height: 1.6; }
-.question-image { max-width: 100%; border-radius: 8px; margin-bottom: 20px; }
+.question-image {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 8px;
+    margin-bottom: 18px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+}
+
+/* الاختيارات جوّا صورة السؤال: الطالب بيختار حرف بس (أ / ب / ج / د) */
+.letter-options {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+
+.letter-option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 62px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    background: var(--card-bg);
+    color: var(--text-main);
+    font-size: 22px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.letter-option:hover { border-color: var(--primary); }
+.letter-option:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.letter-option input { position: absolute; opacity: 0; width: 0; height: 0; }
+.letter-option.selected {
+    border-color: var(--primary);
+    background: rgba(37, 99, 235, 0.1);
+    color: var(--primary);
+}
 
 .choices-container { display: flex; flex-direction: column; gap: 10px; }
 
