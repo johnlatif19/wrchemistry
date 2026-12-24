@@ -57,9 +57,9 @@ module.exports = async (req, res, next) => {
                     answers.push({
                         answerId: doc.id,
                         questionId: a.questionId,
-                        questionText: q.text || 'غير متاح',
+                        questionText: q.text || a.questionText || '',
                         questionType: q.type || a.type,
-                        questionImageUrl: q.imageUrl || null,
+                        questionImageUrl: q.imageUrl || a.questionImageUrl || null,
                         order: q.order || 0,
                         type: a.type,
                         selectedChoice: a.selectedChoice || null,
