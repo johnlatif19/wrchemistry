@@ -46,13 +46,16 @@ module.exports = async (req, res, next) => {
 
             questionsSnapshot.forEach(doc => {
                 const qData = doc.data();
+                const imageUrl = qData.imageUrl || null;
                 questions.push({
                     id: doc.id,
                     type: qData.type,
-                    source: qData.source,
-                    text: qData.text,
-                    imageUrl: qData.imageUrl,
-                    choices: qData.choices,
+                    imageUrl,
+                    // سؤال بصورة: الاختيارات جوّا الصورة، فالطالب بيختار حرف
+                    options: imageUrl && qData.type === 'mcq' ? 'letters' : 'text',
+                    // النص والاختيارات بترجع للأسئلة القديمة بس
+                    text: imageUrl ? '' : (qData.text || ''),
+                    choices: imageUrl ? [] : (qData.choices || []),
                     marks: qData.marks,
                     order: qData.order
                 });
