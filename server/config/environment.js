@@ -87,9 +87,19 @@ const config = {
 
     // إرسال كود استعادة كلمة المرور. اختيارية عن قصد:
     // لو مش موجودة، الموقع بيشتغل عادي وصفحة الاستعادة بتقول للطالب يتواصل مع الأستاذ.
+    // الترتيب: SMTP الأول، وبعده Brevo، وبعده Resend.
     email: {
+        smtp: {
+            host: process.env.SMTP_HOST || null,
+            port: Number(process.env.SMTP_PORT) || 587,
+            // null يعني «حدّدها من المنفذ»: 465 TLS كامل، غير كده STARTTLS
+            secure: process.env.SMTP_SECURE ? String(process.env.SMTP_SECURE).toLowerCase() === 'true' : null,
+            user: process.env.SMTP_USER || null,
+            pass: process.env.SMTP_PASS || null
+        },
         brevoApiKey: process.env.BREVO_API_KEY || null,
         resendApiKey: process.env.RESEND_API_KEY || null,
+        // لو مش متحدد بنستخدم SMTP_USER كعنوان مرسل
         from: process.env.EMAIL_FROM || null,
         fromName: process.env.EMAIL_FROM_NAME || 'MR. Walid Al Roudi'
     },
