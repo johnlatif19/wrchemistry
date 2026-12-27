@@ -67,6 +67,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // أكواد استعادة كلمة المرور: السيرفر بس (Admin SDK) اللي بيقرا ويكتب.
+    // ممنوع أي عميل يقرأها أو يكتبها — جواها هاش الكود وهاش توكن التغيير.
+    match /passwordResets/{resetId} {
+      allow read, write: if false;
+    }
+
     match /auditLogs/{logId} {
       allow read: if isAdmin();
       allow write: if false;
