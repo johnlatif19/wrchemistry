@@ -1,22 +1,92 @@
-// إرسال إيميل حقيقي (كود استعادة كلمة المرور).
-// مفيش أي مكتبة زيادة — بنستخدم HTTP API مباشرة، وده أسهل حاجة تشتغل على Vercel.
-//
-// بنشوف أول حاجة BREVO_API_KEY، ولو مش موجود نشوف RESEND_API_KEY.
-// لو الاتنين مش موجودين، بنرجّع خطأ واضح بدل ما نبعت بهدوء ونخلي الطالب مستني كود مش جاي.
-
+const nodemailer = require('nodemailer');
 const config = require('../config/environment');
 const { AppError } = require('../utils/errors');
 
 const BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 
-const isEmailConfigured = () => Boolean(
-    (config.email.brevoApiKey || config.email.resendApiKey) && config.email.from
-);
+// العنوان اللي الإيميل بيطلع منه
+const senderAddress = () => config.email.from || (config.email.smtp && config.email.smtp.user) || null;
 
-// رسالة واحدة واضحة للطالب لو الإعدادات ناقصة — من غير ما نقول أي تفاصيل تقنية
+// إعدادات SMTP بعد حساب المنفذ والتشفير
+const smtpSettings = () => {
+    const smtp = config.email.smtp || {};
+    if (!smtp.host) return null;
+
+    const port = Number(smtp.port) || 587;
+    // 465 = TLS من أول اتصال. 587 = STARTTLS (اتصال عادي وبعدين يترقّى).
+    const secure = typeof smtp.secure === 'boolean' ? smtp.secure : port === 465;
+
+    return {
+        host: smtp.host,
+        port,
+        secure,
+        user: smtp.user || null,
+        pass: smtp.pass || null
+    };
+};
+
+const isEmailConfigured = () => Boolean(senderAddress() && (smtpSettings() || config.email.brevoApiKey || config.email.resendApiKey));
+
+// الطريقة اللي هتتبعت بيها فعلاً — مفيدة في التشخيص من غير ما نطبع أي سر
+const activeTransport = () => {
+    if (smtpSettings()) return 'smtp';
+    if (config.email.brevoApiKey) return 'brevo';
+    if (config.email.resendApiKey) return 'resend';
+    return null;
+};
+
+// رسالة واحدة واضحة للطالب لو الإعدادات ناقصة — من غير أي تفاصيل تقنية
 const NOT_CONFIGURED_MESSAGE =
     'خدمة إرسال الكود غير مفعّلة على الخادم حالياً. تواصل مع الأستاذ لإعادة تعيين كلمة المرور.';
+
+// بنعمل transporter واحد ونعيد استخدامه (مش pool، عشان مفيش سوكتس بتفضل مفتوحة على Vercel)
+let smtpTransport = null;
+let smtpTransportKey = null;
+
+const getSmtpTransport = (settings) => {
+    const key = `${settings.host}:${settings.port}:${settings.secure}:${settings.user || ''}`;
+
+    if (smtpTransport && smtpTransportKey === key) return smtpTransport;
+
+    const options = {
+        host: settings.host,
+        port: settings.port,
+        secure: settings.secure,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000
+    };
+
+    // بعض السيرفرات مبتطلبش دخول — فبنسأل بس لو الاتنين موجودين
+    if (settings.user && settings.pass) {
+        options.auth = { user: settings.user, pass: settings.pass };
+    }
+
+    smtpTransport = nodemailer.createTransport(options);
+    smtpTransportKey = key;
+
+    return smtpTransport;
+};
+
+const sendWithSmtp = async ({ to, subject, html, text }) => {
+    const settings = smtpSettings();
+    const transporter = getSmtpTransport(settings);
+
+    try {
+        await transporter.sendMail({
+            from: `${config.email.fromName} <${senderAddress()}>`,
+            to,
+            subject,
+            html,
+            text
+        });
+    } catch (error) {
+        // كود الخطأ بس — مفيش أي بيانات دخول ولا محتوى رسالة في اللوج
+        console.error('SMTP send failed:', error.code || error.responseCode || 'ERROR');
+        throw new AppError('تعذر إرسال الكود الآن. حاول تاني بعد شوية.', 502);
+    }
+};
 
 const sendWithBrevo = async ({ to, subject, html, text }) => {
     const response = await fetch(BREVO_ENDPOINT, {
@@ -27,7 +97,7 @@ const sendWithBrevo = async ({ to, subject, html, text }) => {
             'Accept': 'application/json'
         },
         body: JSON.stringify({
-            sender: { email: config.email.from, name: config.email.fromName },
+            sender: { email: senderAddress(), name: config.email.fromName },
             to: [{ email: to }],
             subject,
             htmlContent: html,
@@ -50,7 +120,7 @@ const sendWithResend = async ({ to, subject, html, text }) => {
             'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-            from: `${config.email.fromName} <${config.email.from}>`,
+            from: `${config.email.fromName} <${senderAddress()}>`,
             to: [to],
             subject,
             html,
@@ -66,13 +136,14 @@ const sendWithResend = async ({ to, subject, html, text }) => {
 };
 
 const sendEmail = async ({ to, subject, html, text }) => {
-    if (!isEmailConfigured()) {
+    const transport = activeTransport();
+
+    if (!transport || !senderAddress()) {
         throw new AppError(NOT_CONFIGURED_MESSAGE, 503);
     }
 
-    if (config.email.brevoApiKey) {
-        return sendWithBrevo({ to, subject, html, text });
-    }
+    if (transport === 'smtp') return sendWithSmtp({ to, subject, html, text });
+    if (transport === 'brevo') return sendWithBrevo({ to, subject, html, text });
 
     return sendWithResend({ to, subject, html, text });
 };
@@ -121,6 +192,7 @@ const buildOtpEmail = ({ code, minutes }) => {
 
 module.exports = {
     isEmailConfigured,
+    activeTransport,
     sendEmail,
     buildOtpEmail,
     NOT_CONFIGURED_MESSAGE
