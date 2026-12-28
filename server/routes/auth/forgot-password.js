@@ -3,7 +3,7 @@ const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
 const config = require('../../config/environment');
 const { auth, db } = require('../../services/firebase');
-const { sendEmail, buildOtpEmail, isEmailConfigured, NOT_CONFIGURED_MESSAGE } = require('../../services/email');
+const { sendEmail, buildOtpEmail, isEmailConfigured, smtpProblems, problemsText, problemVariables, NOT_CONFIGURED_MESSAGE } = require('../../services/email');
 const { isValidEmail } = require('../../utils/sanitize');
 const { AppError, BadRequestError, TooManyRequestsError } = require('../../utils/errors');
 const { logAction } = require('../../services/audit-log');
@@ -79,7 +79,17 @@ const requestCode = async (req, res) => {
 
     // لو الإرسال مش متظبط، بنقولها بصراحة بدل ما نسيب الطالب مستني كود مش جاي
     if (!isEmailConfigured()) {
-        throw new AppError(NOT_CONFIGURED_MESSAGE, 503);
+        const problems = smtpProblems();
+        const detail = problemsText(problems);
+
+        console.error('Password reset blocked by mail config:', detail);
+
+        throw new AppError(
+            problems.length
+                ? `خدمة إرسال الكود مش متظبطة على الخادم (${problemVariables(problems)}). تواصل مع الأستاذ.`
+                : NOT_CONFIGURED_MESSAGE,
+            503
+        );
     }
 
     const database = db();
@@ -114,20 +124,38 @@ const requestCode = async (req, res) => {
 
     // هل الإيميل ده حساب طالب فعلاً؟
     let uid = null;
+    let skipReason = null;
+    let lookupError = null;
+
     try {
         const userRecord = await auth().getUserByEmail(email);
         const userDoc = await database.collection('users').doc(userRecord.uid).get();
-        if (userDoc.exists && userDoc.data().role === 'student') {
+        if (!userDoc.exists) {
+            skipReason = 'no_user_profile';
+        } else if (userDoc.data().role !== 'student') {
+            skipReason = 'not_a_student';
+        } else {
             uid = userRecord.uid;
         }
     } catch (error) {
-        // مش موجود أو أي مشكلة تانية — نفس الرد بالظبط، من غير ما نبعت حاجة
-        if (error.code !== 'auth/user-not-found') {
-            console.error('Password reset lookup failed:', error.message);
+        if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-email') {
+            skipReason = 'not_registered';
+        } else {
+            lookupError = error;
         }
     }
 
+    // فشل حقيقي في السيرفر مش «الإيميل مش مسجل» — لازم يبان، مش يتحول لرسالة نجاح كذابة
+    if (lookupError) {
+        const code = lookupError.code || lookupError.message || 'LOOKUP_FAILED';
+        console.error('Password reset lookup failed:', code);
+        await logAction('PASSWORD_RESET_FAILED', null, { email, reason: 'lookup_error', code }, req.ip);
+        throw new AppError('تعذر التحقق من الحساب الآن. حاول تاني بعد شوية، ولو المشكلة استمرت تواصل مع الأستاذ.', 503);
+    }
+
     if (!uid) {
+        await logAction('PASSWORD_RESET_SKIPPED', null, { email, reason: skipReason }, req.ip);
+
         return res.status(200).json({
             status: 'success',
             message: GENERIC_SENT_MESSAGE,
@@ -159,7 +187,19 @@ const requestCode = async (req, res) => {
     } catch (error) {
         // مفيش كود اتبعت — منمسحش السجل عشان الكود ميبقاش صالح وهو مش واصل
         await ref.delete().catch(() => {});
-        throw error;
+
+        const code = error.smtp ? error.smtp.code : (error.code || 'SEND_FAILED');
+        await logAction('PASSWORD_RESET_FAILED', uid, {
+            email,
+            reason: 'send_failed',
+            code,
+            smtp: error.smtp || null
+        }, req.ip);
+
+        throw new AppError(
+            `تعذر إرسال الكود الآن (${code}). حاول تاني، ولو المشكلة استمرت تواصل مع الأستاذ.`,
+            error.statusCode === 503 ? 503 : 502
+        );
     }
 
     await logAction('PASSWORD_RESET_REQUESTED', uid, { email }, req.ip);
