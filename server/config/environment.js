@@ -64,8 +64,29 @@ validateEnvironment();
 
 const DEFAULT_SENDER_NAME = 'Mr. Walid Al-Roudi';
 
+const HOSTNAME_PATTERN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+const IPV4_PATTERN = /^(\d{1,3}\.){3}\d{1,3}$/;
+const EMAIL_PATTERN = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+
+const unwrap = (value) => String(value).trim().replace(/^["']+|["']+$/g, '').trim();
+
+const readVariable = (name) => {
+    const raw = process.env[name];
+    if (raw == null) return { name, raw: null, value: null, prefixed: false };
+    const value = unwrap(raw);
+    const prefix = new RegExp(`^${name}\\s*=\\s*`, 'i');
+    const prefixed = prefix.test(value);
+    return { name, raw: String(raw), value: prefixed ? value.replace(prefix, '').trim() : value, prefixed };
+};
+
+const isHostname = (value) => HOSTNAME_PATTERN.test(value) || IPV4_PATTERN.test(value) || value.toLowerCase() === 'localhost';
+
+const isPortNumber = (value) => /^\d{1,5}$/.test(value) && Number(value) >= 1 && Number(value) <= 65535;
+
+const isEmailAddress = (value) => EMAIL_PATTERN.test(String(value || '').trim());
+
 const parseSender = (value) => {
-    const raw = String(value || '').trim();
+    const raw = unwrap(value || '');
     if (!raw) return { name: null, address: null };
 
     const withName = raw.match(/^(.*)<([^<>]+)>\s*$/);
@@ -77,17 +98,81 @@ const parseSender = (value) => {
     return { name: null, address: raw };
 };
 
-const isEmailAddress = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+const smtpHost = readVariable('SMTP_HOST');
+const smtpPort = readVariable('SMTP_PORT');
+const smtpUser = readVariable('SMTP_USER');
+const smtpPass = readVariable('SMTP_PASS');
+const smtpSecure = readVariable('SMTP_SECURE');
+const emailFrom = readVariable('EMAIL_FROM');
+const emailFromName = readVariable('EMAIL_FROM_NAME');
+
+const mailProblems = [];
+const addProblem = (variable, value, problem) => mailProblems.push({ variable, value: value == null ? null : String(value), problem });
+const flagged = (name) => mailProblems.some((item) => item.variable === name);
+
+const flagPrefixed = (variable) => {
+    if (variable.prefixed) addProblem(variable.name, variable.raw, 'القيمة فيها "KEY=" في أولها — لازم تحط الاسم في خانة الـ Key والقيمة بس في خانة الـ Value');
+};
+
+[smtpHost, smtpPort, smtpUser, smtpPass, smtpSecure, emailFrom, emailFromName].forEach(flagPrefixed);
+
+const swapped = Boolean(smtpHost.value && isPortNumber(smtpHost.value) && smtpPort.value && isHostname(smtpPort.value));
+
+if (swapped) {
+    addProblem('SMTP_HOST', smtpHost.value, `القيمتين متبدلين: SMTP_HOST فيه المنفذ و SMTP_PORT فيه اسم السيرفر (${smtpPort.value})`);
+} else {
+    if (smtpHost.value && !isHostname(smtpHost.value) && !flagged('SMTP_HOST')) {
+        if (isPortNumber(smtpHost.value)) {
+            addProblem('SMTP_HOST', smtpHost.value, 'ده رقم منفذ مش اسم سيرفر — السيرفر مكانه في SMTP_HOST والمنفذ في SMTP_PORT');
+        } else {
+            addProblem('SMTP_HOST', smtpHost.value, 'مش اسم سيرفر صحيح — اكتب حاجة زي smtp.gmail.com');
+        }
+    }
+
+    if (smtpPort.value && !isPortNumber(smtpPort.value) && !flagged('SMTP_PORT')) {
+        addProblem('SMTP_PORT', smtpPort.value, 'مش رقم منفذ صحيح — اكتب 587 أو 465');
+    }
+}
+
+if (smtpSecure.value && !['true', 'false'].includes(smtpSecure.value.toLowerCase())) {
+    addProblem('SMTP_SECURE', smtpSecure.value, 'القيمة لازم تكون true أو false');
+}
+
+const senderParsed = parseSender(emailFrom.value);
+const fromIsValid = Boolean(!emailFrom.prefixed && senderParsed.address && isEmailAddress(senderParsed.address));
+
+if (emailFrom.value && !fromIsValid && !flagged('EMAIL_FROM')) {
+    addProblem('EMAIL_FROM', emailFrom.raw, 'مش بريد إلكتروني صحيح — اكتب البريد بس زي name@gmail.com');
+}
 
 const resolveEmailSender = () => {
-    const parsed = parseSender(process.env.EMAIL_FROM);
-    const smtpUser = String(process.env.SMTP_USER || '').trim();
-    const address = isEmailAddress(parsed.address) ? parsed.address : (isEmailAddress(smtpUser) ? smtpUser : null);
-    const name = String(process.env.EMAIL_FROM_NAME || '').trim() || parsed.name || DEFAULT_SENDER_NAME;
-    return { address, name };
+    const name = emailFromName.value || senderParsed.name || DEFAULT_SENDER_NAME;
+
+    if (emailFrom.value) {
+        return { address: fromIsValid ? senderParsed.address : null, name };
+    }
+
+    const user = smtpUser.value;
+    return { address: user && isEmailAddress(user) ? user : null, name };
 };
 
 const emailSender = resolveEmailSender();
+
+const appHost = (() => {
+    try {
+        const host = new URL(process.env.APP_URL || '').hostname;
+        return host && host.includes('.') ? host : null;
+    } catch {
+        return null;
+    }
+})();
+
+const optionalBool = (value) => (value == null || String(value).trim() === '' ? null : String(value).trim().toLowerCase() === 'true');
+
+const optionalNumber = (value) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+};
 
 const config = {
     env: process.env.NODE_ENV || 'development',
@@ -117,12 +202,28 @@ const config = {
     // الترتيب: SMTP الأول، وبعده Brevo، وبعده Resend.
     email: {
         smtp: {
-            host: process.env.SMTP_HOST || null,
-            port: Number(process.env.SMTP_PORT) || 587,
-            // null يعني «حدّدها من المنفذ»: 465 TLS كامل، غير كده STARTTLS
-            secure: process.env.SMTP_SECURE ? String(process.env.SMTP_SECURE).toLowerCase() === 'true' : null,
-            user: process.env.SMTP_USER || null,
-            pass: process.env.SMTP_PASS || null
+            host: smtpHost.value || null,
+            port: optionalNumber(smtpPort.value) || 587,
+            secure: optionalBool(smtpSecure.value),
+            requireTls: optionalBool(process.env.SMTP_REQUIRE_TLS),
+            heloName: process.env.SMTP_HELO_NAME ? unwrap(process.env.SMTP_HELO_NAME) : appHost,
+            user: smtpUser.value || null,
+            pass: smtpPass.value || null,
+            connectionTimeoutMs: optionalNumber(process.env.SMTP_CONNECTION_TIMEOUT_MS) || 6000,
+            greetingTimeoutMs: optionalNumber(process.env.SMTP_GREETING_TIMEOUT_MS) || 6000,
+            socketTimeoutMs: optionalNumber(process.env.SMTP_SOCKET_TIMEOUT_MS) || 10000,
+            dnsTimeoutMs: optionalNumber(process.env.SMTP_DNS_TIMEOUT_MS) || 5000
+        },
+        problems: mailProblems,
+        fromValid: Boolean(emailSender.address),
+        raw: {
+            SMTP_HOST: smtpHost.raw,
+            SMTP_PORT: smtpPort.raw,
+            SMTP_USER: smtpUser.raw,
+            SMTP_PASS: smtpPass.raw ? '***' : null,
+            SMTP_SECURE: smtpSecure.raw,
+            EMAIL_FROM: emailFrom.raw,
+            EMAIL_FROM_NAME: emailFromName.raw
         },
         brevoApiKey: process.env.BREVO_API_KEY || null,
         resendApiKey: process.env.RESEND_API_KEY || null,
