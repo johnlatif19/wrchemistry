@@ -92,6 +92,7 @@ app.use('/api/admin/students', require('./routes/admin/student-edit'));
 app.use('/api/admin/students', require('./routes/admin/students'));
 app.use('/api/admin/assignments', require('./routes/admin/assignments'));
 app.use('/api/admin/settings', require('./routes/admin/settings'));
+app.use('/api/admin/email-check', require('./routes/admin/email-check'));
 app.use('/api/admin/audit-logs', require('./routes/admin/audit-logs'));
 
 app.get('/api/health', (req, res) => {
