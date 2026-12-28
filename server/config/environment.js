@@ -62,6 +62,33 @@ function validateEnvironment() {
 
 validateEnvironment();
 
+const DEFAULT_SENDER_NAME = 'Mr. Walid Al-Roudi';
+
+const parseSender = (value) => {
+    const raw = String(value || '').trim();
+    if (!raw) return { name: null, address: null };
+
+    const withName = raw.match(/^(.*)<([^<>]+)>\s*$/);
+    if (withName) {
+        const name = withName[1].trim().replace(/^"(.*)"$/, '$1').trim();
+        return { name: name || null, address: withName[2].trim() };
+    }
+
+    return { name: null, address: raw };
+};
+
+const isEmailAddress = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+
+const resolveEmailSender = () => {
+    const parsed = parseSender(process.env.EMAIL_FROM);
+    const smtpUser = String(process.env.SMTP_USER || '').trim();
+    const address = isEmailAddress(parsed.address) ? parsed.address : (isEmailAddress(smtpUser) ? smtpUser : null);
+    const name = String(process.env.EMAIL_FROM_NAME || '').trim() || parsed.name || DEFAULT_SENDER_NAME;
+    return { address, name };
+};
+
+const emailSender = resolveEmailSender();
+
 const config = {
     env: process.env.NODE_ENV || 'development',
     appUrl: process.env.APP_URL || 'http://localhost:3000',
@@ -99,9 +126,8 @@ const config = {
         },
         brevoApiKey: process.env.BREVO_API_KEY || null,
         resendApiKey: process.env.RESEND_API_KEY || null,
-        // لو مش متحدد بنستخدم SMTP_USER كعنوان مرسل
-        from: process.env.EMAIL_FROM || null,
-        fromName: process.env.EMAIL_FROM_NAME || 'MR. Walid Al Roudi'
+        from: emailSender.address,
+        fromName: emailSender.name
     },
     
     jwt: {
