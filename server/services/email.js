@@ -391,7 +391,6 @@ const buildOtpEmail = ({ code, minutes }) => {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:32px;">
         <tr><td align="center" style="padding-bottom:8px;">
           <div style="font-size:20px;font-weight:bold;color:#101C32;">${escapeHtml(senderName())}</div>
-          <div style="font-size:13px;color:#64748b;padding-top:4px;">منصة الكيمياء</div>
         </td></tr>
         <tr><td align="center" style="padding:16px 0 8px;">
           <div style="font-size:16px;color:#101C32;font-weight:bold;">كود استعادة كلمة المرور</div>
