@@ -6,7 +6,18 @@ const BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 
 // العنوان اللي الإيميل بيطلع منه
-const senderAddress = () => config.email.from || (config.email.smtp && config.email.smtp.user) || null;
+const senderAddress = () => config.email.from || null;
+
+const senderName = () => String(config.email.fromName || '').trim();
+
+const escapeHtml = (value) => String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const fromHeader = () => ({ name: senderName(), address: senderAddress() });
 
 // إعدادات SMTP بعد حساب المنفذ والتشفير
 const smtpSettings = () => {
@@ -75,7 +86,7 @@ const sendWithSmtp = async ({ to, subject, html, text }) => {
 
     try {
         await transporter.sendMail({
-            from: `${config.email.fromName} <${senderAddress()}>`,
+            from: fromHeader(),
             to,
             subject,
             html,
@@ -97,7 +108,7 @@ const sendWithBrevo = async ({ to, subject, html, text }) => {
             'Accept': 'application/json'
         },
         body: JSON.stringify({
-            sender: { email: senderAddress(), name: config.email.fromName },
+            sender: { email: senderAddress(), name: senderName() },
             to: [{ email: to }],
             subject,
             htmlContent: html,
@@ -120,7 +131,7 @@ const sendWithResend = async ({ to, subject, html, text }) => {
             'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-            from: `${config.email.fromName} <${senderAddress()}>`,
+            from: `${senderName().replace(/"/g, '')} <${senderAddress()}>`,
             to: [to],
             subject,
             html,
@@ -150,7 +161,7 @@ const sendEmail = async ({ to, subject, html, text }) => {
 
 // قالب الكود — بسيط ومقروء على الموبايل
 const buildOtpEmail = ({ code, minutes }) => {
-    const subject = 'كود استعادة كلمة المرور - MR. Walid Al Roudi';
+    const subject = `كود استعادة كلمة المرور - ${senderName()}`;
 
     const text =
         `كود استعادة كلمة المرور بتاعك هو: ${code}\n\n` +
@@ -166,7 +177,7 @@ const buildOtpEmail = ({ code, minutes }) => {
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:32px;">
         <tr><td align="center" style="padding-bottom:8px;">
-          <div style="font-size:20px;font-weight:bold;color:#101C32;">MR. Walid Al Roudi</div>
+          <div style="font-size:20px;font-weight:bold;color:#101C32;">${escapeHtml(senderName())}</div>
           <div style="font-size:13px;color:#64748b;padding-top:4px;">منصة الكيمياء</div>
         </td></tr>
         <tr><td align="center" style="padding:16px 0 8px;">
